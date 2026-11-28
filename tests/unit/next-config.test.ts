@@ -381,6 +381,28 @@ test("turbopack.ignoreIssue suppresses the compression module over-bundling warn
   assert.match(String(compressionRule.description), /Overly broad patterns/);
 });
 
+test("Manifest async task aliases rewrite ahead of the generic /v1 catch-all", async () => {
+  const { default: nextConfig } = await loadNextConfig("manifest-async-aliases");
+  const rewrites = await nextConfig.rewrites();
+  const expected = [
+    { source: "/v1/videos", destination: "/api/v1/videos/generations" },
+    { source: "/v1/videos/:id", destination: "/api/v1/fal/jobs/:id" },
+    {
+      source: "/v1/audio/transcriptions/:id",
+      destination: "/api/v1/audio/transcriptions?id=:id",
+    },
+    { source: "/v1/audio/translations/:id", destination: "/api/v1/audio/translations?id=:id" },
+  ];
+  const genericIndex = rewrites.findIndex((rule) => rule.source === "/v1/:path*");
+  assert.ok(genericIndex > 0, "generic /v1 rewrite must exist");
+  for (const alias of expected) {
+    const index = rewrites.findIndex((rule) => rule.source === alias.source);
+    assert.ok(index >= 0, `missing rewrite for ${alias.source}`);
+    assert.equal(rewrites[index].destination, alias.destination);
+    assert.ok(index < genericIndex, `${alias.source} must rewrite before /v1/:path*`);
+  }
+});
+
 test("optimizePackageImports excludes the internal @omniroute/open-sse workspace (build-OOM guard)", async () => {
   // Regression guard: adding the internal `@omniroute/open-sse` workspace to
   // optimizePackageImports makes Next.js resolve its entire barrel at build

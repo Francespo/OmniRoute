@@ -16,6 +16,7 @@
  */
 
 import { loadManifestCompatConfig } from "@/lib/manifestCompat/config";
+import { noteManifestRecovery } from "@/lib/manifestCompat/recovery/recoveryContext";
 import { noteResilienceAction } from "@/lib/usage/resilienceActionsContext";
 import {
   createRotationState,
@@ -564,6 +565,10 @@ export function resolveKeyForRequest(
         // selection counts as a rotation — the upstream sticky / round-robin
         // falls through below must not be attributed here.
         noteResilienceAction({ rotations: 1 });
+        // A1: same ordered-rule selection is a "rotation" in Manifest's
+        // request-level recovery category. The upstream sticky / round-robin
+        // fall-through below deliberately does NOT publish it.
+        noteManifestRecovery("rotation");
         return selected;
       }
     }

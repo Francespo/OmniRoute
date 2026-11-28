@@ -47,6 +47,7 @@ import { getUserDatabaseSettings } from "@/lib/db/databaseSettings";
 import { handleComboChat } from "@omniroute/open-sse/services/combo.ts";
 import { log } from "@omniroute/open-sse/utils/logger.ts";
 import { saveCallLog } from "@/lib/usageDb";
+import { getAudioTaskResponse, wrapAudioPost } from "@/lib/manifestCompat/asyncTasks";
 
 /**
  * Best-effort peek at a successful transcription response for upstream duration
@@ -382,6 +383,7 @@ export async function POST(request) {
   // A bare name (no "/") may be a combo. /v1/models advertises combos, and chat and
   // embeddings both resolve them — resolving here too keeps the catalog honest and
   // frees callers from hardcoding a provider's internal model id.
+  let comboResponse: Response | null = null;
   if (!modelStr.includes("/")) {
     try {
       const combo = await getComboByName(modelStr);
@@ -395,7 +397,7 @@ export async function POST(request) {
           settings = getUserDatabaseSettings();
         } catch {}
 
-        return handleComboChat({
+        comboResponse = await handleComboChat({
           endpointCapability: "audio-transcriptions",
           body: { model: modelStr } as any,
           combo: combo as any,
@@ -422,14 +424,36 @@ export async function POST(request) {
     }
   }
 
-  return transcribeWithAlias(
+  // Opt-in Manifest async surface: the delegate runs once (provider + accounting),
+  // and only a successful response is reshaped into a stored task object. With the
+  // config absent this returns the delegate's Response unchanged.
+  return wrapAudioPost({
+    request,
     formData,
-    modelStr,
-    startTime,
-    apiKeyId,
-    apiKeyName,
-    policy.apiKey,
-    allowedConnections,
-    request.signal ?? null
-  );
+    apiMode: "transcriptions",
+    model: modelStr,
+    startTimeMs: startTime,
+    invoke: () =>
+      comboResponse
+        ? Promise.resolve(comboResponse)
+        : transcribeWithAlias(
+            formData,
+            modelStr,
+            startTime,
+            apiKeyId,
+            apiKeyName,
+            policy.apiKey,
+            allowedConnections,
+            request.signal ?? null
+          ),
+  });
+}
+
+/**
+ * GET /v1/audio/transcriptions/{id} — local read of a stored async task.
+ * Rewritten from /v1/audio/transcriptions/:id by next.config.mjs.
+ */
+export async function GET(request: Request) {
+  const id = new URL(request.url).searchParams.get("id") ?? "";
+  return getAudioTaskResponse({ request, id, apiMode: "transcriptions" });
 }

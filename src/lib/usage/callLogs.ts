@@ -30,6 +30,7 @@ import { markRequestPersistedById, updateRequestTokensById } from "./usageHistor
 import { getCallLogApiKeyContext } from "./callLogApiKeyContext";
 import { serializeResilienceActions, resetResilienceActions } from "./resilienceActionsContext";
 import { parseResilienceActions } from "./resilienceActionsParse";
+import { getManifestRecovery } from "@/lib/manifestCompat/recovery/recoveryContext";
 import {
   seedPendingContinuationState,
   clearPendingContinuationState,
@@ -627,7 +628,34 @@ async function buildCallLogRow(entry: any, metadataOnly = false): Promise<Prepar
   // around the attempt; null outside a store or when nothing was noted).
   // Read BEFORE any await: the ALS context is synchronous and later awaits
   // (resolveAccountName, artifact write) may cross async boundaries.
-  const resilienceActions = metadataOnly ? null : serializeResilienceActions();
+  let resilienceActions = metadataOnly ? null : serializeResilienceActions();
+  // A1: publish the request-level Manifest recovery category only on a
+  // successful, non-metadata row. The per-attempt ledger above is serialized
+  // even on failure, so it is the wrong scope for this category. Merge into
+  // that same snapshot — no second row, no token/cost change, no accounting
+  // call, so rollups are unchanged.
+  if (
+    !metadataOnly &&
+    Number.isFinite(responseStatus) &&
+    responseStatus >= 200 &&
+    responseStatus < 300
+  ) {
+    const recovery = getManifestRecovery();
+    if (recovery !== undefined) {
+      let merged: Record<string, unknown> = {};
+      if (typeof resilienceActions === "string" && resilienceActions.length > 0) {
+        try {
+          const parsed: unknown = JSON.parse(resilienceActions);
+          if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+            merged = parsed as Record<string, unknown>;
+          }
+        } catch {
+          /* a corrupt ledger string must not discard the recovery category */
+        }
+      }
+      resilienceActions = JSON.stringify({ ...merged, manifest_recovery: recovery });
+    }
+  }
   const hasResilienceColumn = hasCallLogsColumn("resilience_actions");
 
   const account = await resolveAccountName(connectionId);

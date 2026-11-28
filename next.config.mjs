@@ -770,6 +770,16 @@ const nextConfig = {
         source: "/v1/videos/:id",
         destination: "/api/v1/fal/jobs/:id",
       },
+      // Manifest async audio task polling: the route handlers expose GET and
+      // read the id from the query string, so no extra [id] route is needed.
+      {
+        source: "/v1/audio/transcriptions/:id",
+        destination: "/api/v1/audio/transcriptions?id=:id",
+      },
+      {
+        source: "/v1/audio/translations/:id",
+        destination: "/api/v1/audio/translations?id=:id",
+      },
       {
         source: "/v1/:path*",
         destination: "/api/v1/:path*",

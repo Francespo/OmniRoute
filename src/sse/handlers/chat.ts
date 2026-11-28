@@ -131,6 +131,8 @@ import {
 import { guardrailRegistry, resolveDisabledGuardrails } from "@/lib/guardrails";
 import { getActiveRequestTokenVault } from "@/lib/pii/tokenVault";
 import { runWithRequestTokenVault } from "@/lib/pii/requestTokenVaultScope";
+import { runWithCallerIdentity } from "@/lib/manifestCompat/opencodeIdentity/callerContext";
+import { runWithManifestRecovery } from "@/lib/manifestCompat/recovery/recoveryContext";
 import {
   resolveModelOrError,
   comboTargetCredentialProviderId,
@@ -1580,8 +1582,12 @@ async function handleAdmittedChat(
 // on the response that leaves here (a no-op unless both PII vault flags are on).
 export const handleChat = chatAdmission.withChatAdmission(
   (...args: Parameters<typeof handleChatImplementation>) =>
-    runWithRequestTokenVault(() =>
-      runWithTurnExecutionOwnership(() => handleChatImplementation(...args))
+    runWithManifestRecovery(() =>
+      runWithCallerIdentity(args[0]?.headers, () =>
+        runWithRequestTokenVault(() =>
+          runWithTurnExecutionOwnership(() => handleChatImplementation(...args))
+        )
+      )
     )
 );
 
@@ -2396,7 +2402,8 @@ async function handleSingleModelChat(
               apiKeyInfo?.id,
               provider,
               comboName,
-              runtimeOptions.sessionAffinityKey ?? null
+              runtimeOptions.sessionAffinityKey ?? null,
+              effectiveModel
             ).catch(agyLease.releasingRethrow(leaseId));
       } catch (error) {
         releaseOAuthSession();
@@ -2919,7 +2926,14 @@ async function handleSingleModelChat(
         aborted: requestSignal?.aborted === true,
         triedKeys: egressTriedKeys,
         resolveNext: () =>
-          safeResolveProxy(credentials.connectionId, apiKeyInfo?.id, provider, comboName),
+          safeResolveProxy(
+            credentials.connectionId,
+            apiKeyInfo?.id,
+            provider,
+            comboName,
+            undefined,
+            effectiveModel
+          ),
       });
       if (reEgressTo) {
         egressRetries += 1;

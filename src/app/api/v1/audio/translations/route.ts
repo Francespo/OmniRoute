@@ -26,6 +26,7 @@ import { getUserDatabaseSettings } from "@/lib/db/databaseSettings";
 import { handleComboChat } from "@omniroute/open-sse/services/combo.ts";
 import { log } from "@omniroute/open-sse/utils/logger.ts";
 import { saveCallLog } from "@/lib/usageDb";
+import { getAudioTaskResponse, wrapAudioPost } from "@/lib/manifestCompat/asyncTasks";
 
 /**
  * Copy a multipart body, swapping only the `model` field. Combo fan-out needs one
@@ -233,6 +234,7 @@ export async function POST(request) {
   // embeddings and the sibling /v1/audio/transcriptions all resolve them —
   // resolving here too keeps the catalog honest and frees callers from hardcoding
   // a provider's internal model id.
+  let comboResponse: Response | null = null;
   if (!modelStr.includes("/")) {
     try {
       const combo = await getComboByName(modelStr);
@@ -246,7 +248,7 @@ export async function POST(request) {
           settings = getUserDatabaseSettings();
         } catch {}
 
-        return handleComboChat({
+        comboResponse = await handleComboChat({
           endpointCapability: "audio-translations",
           body: { model: modelStr } as any,
           combo: combo as any,
@@ -272,12 +274,31 @@ export async function POST(request) {
     }
   }
 
-  return translateWithModel(
+  // Opt-in Manifest async surface — see /v1/audio/transcriptions.
+  return wrapAudioPost({
+    request,
     formData,
-    modelStr,
-    startTime,
-    apiKeyId,
-    apiKeyName,
-    allowedConnections
-  );
+    apiMode: "translations",
+    model: modelStr,
+    startTimeMs: startTime,
+    invoke: () =>
+      comboResponse
+        ? Promise.resolve(comboResponse)
+        : translateWithModel(
+            formData,
+            modelStr,
+            startTime,
+            apiKeyId,
+            apiKeyName,
+            allowedConnections
+          ),
+  });
+}
+
+/**
+ * GET /v1/audio/translations/{id} — local read of a stored async task.
+ */
+export async function GET(request: Request) {
+  const id = new URL(request.url).searchParams.get("id") ?? "";
+  return getAudioTaskResponse({ request, id, apiMode: "translations" });
 }

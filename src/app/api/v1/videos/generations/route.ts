@@ -39,6 +39,7 @@ import {
   resolveLocalOverrideCredentials,
   resolveVideoModelTarget,
 } from "@/app/api/v1/_shared/videoModelResolution";
+import { wrapVideoPost } from "@/lib/manifestCompat/asyncTasks";
 
 export const dynamic = "force-dynamic";
 
@@ -112,24 +113,29 @@ async function postHandler(request, context) {
     const combo = await getComboByName(body.model);
     if (combo) {
       const { executeVideoCombo } = await import("@omniroute/open-sse/services/videoCombo");
-      return withApiKeyContext(() =>
-        executeVideoCombo(
-          body.model,
-          body,
-          {
-            prepareFalInput: getFalCompatibilityPreparer(),
-            request,
-            policy,
-            mediaSink,
-            keyScope: {
-              allowedConnections,
-              isTargetAllowed: createComboTargetKeyGate(policy, body.model),
-            },
-          },
-          startTime,
-          log
-        )
-      );
+      return wrapVideoPost({
+        request,
+        model: body.model,
+        invoke: async () =>
+          withApiKeyContext(() =>
+            executeVideoCombo(
+              body.model,
+              body,
+              {
+                prepareFalInput: getFalCompatibilityPreparer(),
+                request,
+                policy,
+                mediaSink,
+                keyScope: {
+                  allowedConnections,
+                  isTargetAllowed: createComboTargetKeyGate(policy, body.model),
+                },
+              },
+              startTime,
+              log
+            )
+          ),
+      });
     }
   }
 
@@ -218,14 +224,21 @@ async function postHandler(request, context) {
   }
 
   await clearRecoveredProviderState(credentials);
-  return successfulMediaGenerationResponse({
-    result: { data: result.data },
-    billingMode: "video",
-    provider,
+  // Opt-in Manifest alias: the delegate (including its single accounting pass)
+  // runs once; only its successful Response is reshaped into a VideoObject.
+  return wrapVideoPost({
+    request,
     model: body.model,
-    startTime,
-    duration: body.duration,
-    apiKeyId: policy.apiKeyInfo?.id,
+    invoke: () =>
+      successfulMediaGenerationResponse({
+        result: { data: result.data },
+        billingMode: "video",
+        provider,
+        model: body.model,
+        startTime,
+        duration: body.duration,
+        apiKeyId: policy.apiKeyInfo?.id,
+      }),
   });
 }
 

@@ -46,3 +46,17 @@ test("5. stored_429 survives regardless of status (flag alone decides)", () => {
     stored_429: true,
   });
 });
+
+test("6. manifest_recovery survives reads as a closed string enum", () => {
+  for (const category of ["autofix", "rotation", "fallback"]) {
+    assert.deepEqual(parseResilienceActions(JSON.stringify({ manifest_recovery: category })), {
+      manifest_recovery: category,
+    });
+  }
+  assert.equal(parseResilienceActions(JSON.stringify({ manifest_recovery: "bogus" })), null);
+  assert.equal(parseResilienceActions(JSON.stringify({ manifest_recovery: 1 })), null);
+  assert.deepEqual(
+    parseResilienceActions(JSON.stringify({ rotations: 1, manifest_recovery: "rotation" })),
+    { rotations: 1, manifest_recovery: "rotation" }
+  );
+});

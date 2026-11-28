@@ -59,6 +59,7 @@ import {
 } from "@omniroute/open-sse/utils/proxyFetch.ts";
 import { resolveProxyForConnection } from "@/lib/db/settings";
 import { hasBlockingProxyAssignment } from "@/lib/db/proxies";
+import { applyManifestEgressProxy } from "@/lib/manifestCompat/egressPolicy/override";
 import {
   type CircuitBreaker,
   CircuitBreakerOpenError,
@@ -1063,10 +1064,12 @@ export async function safeResolveProxy(
   apiKeyId?: string,
   providerId?: string,
   comboName?: string | null,
-  sessionKey?: string | null
+  sessionKey?: string | null,
+  model?: string
 ) {
+  let resolved: Awaited<ReturnType<typeof resolveProxyForConnection>>;
   try {
-    const resolved = await resolveProxyForConnection(connectionId, apiKeyId, providerId, {
+    resolved = await resolveProxyForConnection(connectionId, apiKeyId, providerId, {
       sessionKey,
     });
     // #6246: a connection that resolves to DIRECT only because its assigned proxy
@@ -1086,10 +1089,15 @@ export async function safeResolveProxy(
         )
       );
     }
-    return resolved;
   } catch (proxyErr) {
     return decideProxyResolutionFailure(proxyErr);
   }
+  // A7: last step, outside the resolution try/catch — a compatibility policy is
+  // fail-closed and must not be downgraded to DIRECT by PROXY_FAIL_OPEN.
+  return await applyManifestEgressProxy(resolved, {
+    provider: providerId ?? "",
+    model,
+  });
 }
 
 /**

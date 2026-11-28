@@ -14,6 +14,7 @@ import {
   clearManifestCompatConfigCache,
   manifestCompatConfigPath,
 } from "@/lib/manifestCompat/config";
+import { runWithAppliedProxyCapture } from "../../../open-sse/utils/appliedProxyContext.ts";
 
 const previous = process.env.MANIFEST_COMPAT_CONFIG;
 const file = path.join(os.tmpdir(), `omniroute-egress-dispatch-${process.pid}.json`);
@@ -83,14 +84,64 @@ test("a matching policy without an enforceable target fails closed", () => {
   );
 });
 
-test("a proxyId-only policy is refused instead of silently going direct", () => {
+function proxyPolicy(extra: Record<string, unknown> = {}): void {
   configure({
-    egressPolicies: [
-      { provider: "openai", region: "US", proxyId: "us-gateway" },
-    ],
+    version: 1,
+    egressPolicies: [{ provider: "openai", region: "US", proxyId: "us-gateway", ...extra }],
   });
+}
+
+test("a proxyId-only policy refuses dispatch with no applied proxy context", () => {
+  proxyPolicy();
   assert.throws(
     () => assertManifestEgressAllowed("openai", "https://api.openai.com/v1/chat/completions", "any-model"),
-    /proxyId-only is not enforced yet/
+    /requires applied proxy us-gateway/
   );
+});
+
+test("a proxyId-only policy passes when the applied proxy id matches", () => {
+  proxyPolicy();
+  runWithAppliedProxyCapture({ proxy: { proxyId: "us-gateway" } }, () => {
+    assert.doesNotThrow(() =>
+      assertManifestEgressAllowed("openai", "https://api.openai.com/v1/chat/completions", "any-model")
+    );
+  });
+});
+
+test("a mismatched or differently-shaped applied proxy still fails closed", () => {
+  proxyPolicy();
+  for (const proxy of [{ proxyId: "other-gateway" }, { name: "us-gateway" }, null, "us-gateway"]) {
+    runWithAppliedProxyCapture({ proxy }, () => {
+      assert.throws(() =>
+        assertManifestEgressAllowed("openai", "https://api.openai.com/v1/chat/completions", "any-model")
+      );
+    });
+  }
+});
+
+test("PROXY_FAIL_OPEN cannot bypass a matching compatibility policy", () => {
+  proxyPolicy();
+  const previous = process.env.PROXY_FAIL_OPEN;
+  process.env.PROXY_FAIL_OPEN = "true";
+  try {
+    assert.throws(() =>
+      assertManifestEgressAllowed("openai", "https://api.openai.com/v1/chat/completions", "any-model")
+    );
+  } finally {
+    if (previous === undefined) delete process.env.PROXY_FAIL_OPEN;
+    else process.env.PROXY_FAIL_OPEN = previous;
+  }
+});
+
+test("a proxyId policy still enforces its baseUrl prefix when both are configured", () => {
+  proxyPolicy({ baseUrl: "https://us-gateway.example.com/v1" });
+  runWithAppliedProxyCapture({ proxy: { proxyId: "us-gateway" } }, () => {
+    assert.doesNotThrow(() =>
+      assertManifestEgressAllowed("openai", "https://us-gateway.example.com/v1/chat/completions", "any-model")
+    );
+    assert.throws(
+      () => assertManifestEgressAllowed("openai", "https://direct.example/v1/chat/completions", "any-model"),
+      /Egress URL is not allowed/
+    );
+  });
 });

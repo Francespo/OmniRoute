@@ -13,7 +13,11 @@ const RESILIENCE_ACTION_KEYS = new Set([
   "buffered",
   "resumed",
   "dropped_notes",
+  "manifest_recovery",
 ]);
+
+/** Manifest request-level recovery category (precedence autofix > rotation > fallback). */
+const MANIFEST_RECOVERY_VALUES = new Set(["autofix", "rotation", "fallback"]);
 
 function isValidBufferedValue(value: unknown): value is "retry" | "pass" {
   return value === "retry" || value === "pass";
@@ -42,6 +46,10 @@ function cleanResilienceRecord(record: Record<string, unknown>): Record<string, 
     if (!RESILIENCE_ACTION_KEYS.has(key)) continue;
     if (key === "buffered") {
       if (isValidBufferedValue(value)) cleaned[key] = value;
+      continue;
+    }
+    if (key === "manifest_recovery") {
+      if (typeof value === "string" && MANIFEST_RECOVERY_VALUES.has(value)) cleaned[key] = value;
       continue;
     }
     const numeric = cleanNumericValue(value);

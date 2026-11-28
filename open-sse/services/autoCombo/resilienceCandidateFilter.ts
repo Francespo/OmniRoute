@@ -7,6 +7,10 @@
  * Pure filter kept separate from `virtualFactory.ts` for unit testing, mirroring
  * `paidModelFilter.ts` and `candidateOverrides.ts` in this directory.
  */
+import { loadManifestCompatConfig } from "@/lib/manifestCompat/config";
+import { isOpencodeCaller } from "@/lib/manifestCompat/opencodeIdentity/callerContext";
+import { isOpencodeZenFreeModel } from "@/lib/manifestCompat/opencodeIdentity/policy";
+
 import { isAccountUnavailable, isModelLocked } from "../accountFallback.ts";
 import { isOpencodeFreeTierSkipped } from "../opencodeFreeTierSkip.ts";
 import { recordAutoExclusion } from "./autoEvaluationTrace";
@@ -95,9 +99,29 @@ export function filterResilienceBlockedCandidates<T extends ResilienceFilterCand
 ): T[] {
   if (skip || !Array.isArray(pool) || pool.length === 0) return pool;
 
+  // A8: read the opt-in once per filter call (no DB / no per-candidate I/O).
+  const dropNoauthFreeForCaller =
+    loadManifestCompatConfig().opencodeIdentity?.skipFreeTierForNonOpencode === true &&
+    !isOpencodeCaller();
+
   let changed = false;
   const filtered = pool.flatMap((candidate) => {
     if (candidate.connectionId === SYNTHETIC_NOAUTH_CONNECTION_ID) {
+      // A8: when the operator opts in, OpenCode Zen free-tier models are reserved
+      // for real OpenCode callers. Drop them here, BEFORE the lockout / TTL
+      // checks, so the caller-kind decision is independent of resilience state.
+      // Keyed (credentialed) candidates and paid noauth models are untouched.
+      if (dropNoauthFreeForCaller && isOpencodeZenFreeModel(candidate.model)) {
+        changed = true;
+        recordAutoExclusion(
+          traceInvocationId,
+          candidate,
+          "resilience",
+          "auto_resilience_filter",
+          "availability"
+        );
+        return [];
+      }
       // #14313: after a free-tier refusal on the keyless path, pause only this
       // synthetic candidate for a short TTL (never model lockout / cooldown).
       if (

@@ -44,18 +44,18 @@ implemented in this fork; **out of scope** = deliberately not ported, with ratio
 
 | ID | Manifest behavior | OmniRoute status | Port / verification |
 | --- | --- | --- | --- |
-| A1 | Ordered per-model/provider API-key rotation rules, retry same model with next unused key, "Recovered by key rotation" accounting, healer `rotate_key` | **gap** | New `src/lib/manifestCompat/keyRotationRules/` (pure selector + rule store + agent cache). One bounded optional hook in key resolution (`open-sse/services/apiKeyRotator.ts::resolveKeyForRequest`, called from `open-sse/executors/base.ts`) with a 60s per-connection rotation state; `getValidApiKey` internals are unchanged. A successful ordered-rule selection publishes `rotations: 1` into the existing `call_logs.resilience_actions` ledger (the OmniRoute equivalent of "Recovered by key rotation"). The Autofix > rotation > fallback precedence rule is not yet represented as a separate field. |
-| A2 | Image + video generation (`/v1/images/generations`, `/v1/videos`, async video polling), Agnes + fal.ai, per-image/per-second cost, `auto-*` media tiers | **partial (ported)** | Native routes/handlers/fal accounting; `next.config.mjs` now aliases `/v1/videos` → generations and `/v1/videos/{id}` → fal jobs. Async task polling and provider-specific cost parity still need replay validation. |
-| A3 | OpenAI-compatible `/v1/audio/transcriptions` and `/translations` (Groq Whisper), `X-Manifest-Async` polling, `json|text|srt|verbose_json|vtt`, per-minute cost with 10 s floor | **partial** | Routes + `open-sse/config/audioRegistry.ts` + `normalizeMediaUsage` exist. Map formats and add async polling contract if a live client needs it. |
+| A1 | Ordered per-model/provider API-key rotation rules, retry same model with next unused key, "Recovered by key rotation" accounting, healer `rotate_key` | **gap** | New `src/lib/manifestCompat/keyRotationRules/` (pure selector + rule store + agent cache). One bounded optional hook in key resolution (`open-sse/services/apiKeyRotator.ts::resolveKeyForRequest`, called from `open-sse/executors/base.ts`) with a 60s per-connection rotation state; `getValidApiKey` internals are unchanged. A successful ordered-rule selection publishes `rotations: 1` into the existing `call_logs.resilience_actions` ledger (the OmniRoute equivalent of "Recovered by key rotation"). The request-level `manifest_recovery` category (autofix > rotation > fallback) is stored in the same ledger only on 2xx responses; Autofix and fallback have no OmniRoute publisher yet, so rotation is the only emitted category. |
+| A2 | Image + video generation (`/v1/images/generations`, `/v1/videos`, async video polling), Agnes + fal.ai, per-image/per-second cost, `auto-*` media tiers | **ported (native + alias)** | Native routes/handlers/fal accounting; rewrites alias `/v1/videos` → generations and `/v1/videos/{id}` → the compat task GET. `asyncTasks.videos` adds Manifest `VideoObject` shape, `queued|processing|completed|failed` mapping and local task reads; POST charges once, GET polls never re-charge. |
+| A3 | OpenAI-compatible `/v1/audio/transcriptions` and `/translations` (Groq Whisper), `X-Manifest-Async` polling, `json|text|srt|verbose_json|vtt`, per-minute cost with 10 s floor | **ported** | Native routes + `open-sse/config/audioRegistry.ts` + media accounting. `asyncTasks.audio` adds `X-Manifest-Async: true` / form `async=true`, `atr_…` task objects, local 404/409 polls and exact `json|text|srt|verbose_json|vtt` projection; GET never calls the provider or re-charges. |
 | A4 | Command Code CLI dialect (`/alpha/generate`, NDJSON → OpenAI SSE), `user_…` subscription whoami, plan selector, vendor capabilities | **partial** | `open-sse/executors/commandCode.ts` exists; validate wire shape with recorded requests; port only missing whoami/capability metadata. |
 | A5 | Base-URL scoped catalogs (`/catalog/synthetic/v1`, `...-pool`, `...-providers`), curated pool config, twice-daily refresh | **ported (partial)** | `catalogVariants` filter + rewrite route `/catalog/:variant/v1/models`; config-driven include/exclude with auth/key filtering unchanged. Curated-pool editing UI and refresh cron are not ported. |
 | A6 | Honest synthetic-tier metadata: abstention for unknown chain members, `capabilities_coverage`, conservative tie-break, `?output`, `?classifiers`, `GET /v1/models/{id}`, live custom-provider probe | **ported (partial)** | `modelMetadata/overlay.ts` applies the glossary contract at the `catalogResponse.ts` tail: mode aggregation (context ties smaller, output ties larger), abstention + `unresolved_chain_members`, nested and top-level fields, media tiers omit limits. `?output`/`?classifiers` and live custom-provider probing are upstream catalog features, not reimplemented. |
-| A7 | Per-model US egress policies (OpenCode Go/Zen), health check, fail-closed | **ported (partial)** | `egressPolicy/policy.ts` resolver wired into `assertDispatchUrlAllowed`: a matching policy pins the URL prefix or refuses dispatch when no target is configured. Proxy-registry selection by `proxyId` and the health panel remain to be wired. |
-| A8 | OpenCode Zen identity pass-through, never fabricate an OpenCode caller | **partial** | `opencodeIdentity/policy.ts` pure caller-kind predicates are config-gated; set `OPENCODE_SYNTHESIZE_CLI_HEADERS=false` to forward the real caller. Free-tier pre-filtering is not yet wired into auto-combo candidates. |
+| A7 | Per-model US egress policies (OpenCode Go/Zen), health check, fail-closed | **ported (partial)** | `policy.ts` resolver + `override.ts`: `proxyId` resolves the registry proxy with secrets via `safeResolveProxy`; the sync dispatch guard verifies the applied proxy id, `baseUrl` pins URL prefix, and a match with no usable target fails closed (never `PROXY_FAIL_OPEN`). US-egress health panel is not ported. |
+| A8 | OpenCode Zen identity pass-through, never fabricate an OpenCode caller | **ported** | Strict Manifest predicates (`x-opencode-client` or `^opencode/` UA, strict `ses_` id), request-scoped caller context from `chat.ts`, and opt-in noauth free-tier prefilter in `resilienceCandidateFilter.ts` with inspector `skip=true` preserved. Set `OPENCODE_SYNTHESIZE_CLI_HEADERS=false` to forward the real caller. |
 | A9 | System One classifier proxy + `?classifiers=true` model ids | **native** | `src/app/api/v1/systemone/route.ts`, `open-sse/handlers/systemOne.ts`; map ids (`jev-1.13`, `jev-1.13-free`). |
 | A10 | Playground image/video runs, synthetic tiers, per-column key label, history | **partial** | `src/lib/playground/imageGenerationStream.ts` exists; video-run support unverified. Port only if a live client uses the playground. |
 | A11 | Change a connection key in place (preserve labels, priority, usage) | **native** | `src/lib/db/providers/connectionUpdateSanitize.ts`; verify attempt attribution survives a key swap. |
-| A12 | Unsloth Studio (local/Tailscale), remote llama.cpp/PrismML, live `/props` probe | **partial** | Map to existing openai-compatible/self-hosted providers; config work, not code. |
+| A12 | Unsloth Studio (local/Tailscale), remote llama.cpp/PrismML, live `/props` probe | **ported (partial)** | Declarative `unsloth-studio` (:8888) and `prismml` (:8080, bonsai) entries in both catalogs with passthrough model discovery; existing `llama-cpp` covers local llama.cpp and the host policy governs Tailscale. Provider-specific `/props` overlay is not reimplemented. |
 | A13 | Fallback chain limit 15, touch drag-and-drop, mobile dashboard | **out of scope** | Cosmetic/UI-only; OmniRoute combos have their own depth limit and dashboard. Revisit only if a client depends on the 15-step chain. |
 | A14 | Wire-compatibility fixes (tool schemas, streamed tool args, reasoning, multimodal parts) | **native** | Mature translation layer; validate by replay rather than refactor. |
 | A15 | Router scripts, worktree stacks, staging pipeline, healer service, dev skills | **out of scope** | Tied to this fork's hosts and deployment; replaced by OmniRoute CLI/Docker/VPS deployment. |
@@ -100,6 +100,7 @@ optional; omitting a section leaves the corresponding upstream behaviour untouch
     "forwardRealCaller": true,
     "skipFreeTierForNonOpencode": true
   },
+  "asyncTasks": { "audio": true, "videos": true, "ttlSeconds": 86400 },
   "egressPolicies": [
     {
       "provider": "opencode-zen",
@@ -114,10 +115,10 @@ optional; omitting a section leaves the corresponding upstream behaviour untouch
 Manifest key **labels** become OmniRoute connection key ids (`primary`, `extra_0`, …) because
 OmniRoute stores extra keys on the connection rather than as labelled rows. For A8, also set
 `OPENCODE_SYNTHESIZE_CLI_HEADERS=false` so the real caller identity is forwarded instead of a
-synthesised one. A7 policies are fail-closed: a matching policy must supply a `baseUrl` that pins the
-dispatch URL. `proxyId`-only policies are currently rejected rather than silently
-allowed to go direct, because the proxy-registry lookup is not wired into this
-compatibility layer yet.
+synthesised one. A7 policies are fail-closed: a `baseUrl` pins the dispatch URL, or a `proxyId`
+selects the named registry proxy through `safeResolveProxy` and is verified against the applied
+proxy at dispatch time. A matching policy with no usable target is rejected rather than silently
+going direct, and it is never bypassed by `PROXY_FAIL_OPEN`.
 
 ## Operator migration checklist
 
@@ -132,4 +133,7 @@ compatibility layer yet.
 
 - Parity is defined by the observable caller contract, not by internal structure.
 - A13 and A15 are intentionally not ported; B1/B3 are not ported.
-- Async video/audio polling semantics depend on a live client; verify before relying on them.
+- A1's `manifest_recovery` emits `rotation` only: OmniRoute has no Autofix publisher and no safe fallback-model seam, so those two categories are represented in the schema/precedence but never emitted.
+- A7 needs a registry proxy id for `proxyId` policies; a missing id fails closed. The US-egress health panel is not ported.
+- Video cost is charged once at POST by the native handler and marked terminal on poll; Manifest finalizes it at terminal status. Reconcile before decommissioning staging.
+- **Live staging replay is unverified**: the staging endpoint requires an `mnfst_…` agent key that is not available in this environment. The fixture-derived replay suite under `tests/unit/manifest-compat/replay/` is the substitute; run a real replay with a staging key before cutover.

@@ -20,6 +20,9 @@ const { clearManifestCompatConfigCache } = await import(
 const { runWithResilienceActionsContext, readResilienceActions } = await import(
   "../../../src/lib/usage/resilienceActionsContext.ts"
 );
+const { runWithManifestRecovery, getManifestRecovery, noteManifestRecovery } = await import(
+  "../../../src/lib/manifestCompat/recovery/recoveryContext.ts"
+);
 const {
   resolveKeyOrder,
   createRotationState,
@@ -416,4 +419,70 @@ test("no-config and no-match paths leave the attempt ledger snapshot null", () =
   for (const key of ["manifest-attribution-no-match", "manifest-attribution-no-config"]) {
     removeConnectionHealth(key);
   }
+});
+
+// ---------------------------------------------------------------------------
+// A1: request-level recovery category from the rotation publisher
+// ---------------------------------------------------------------------------
+
+test("A1: an ordered-rule selection publishes recovery=rotation for the request", () => {
+  writeConfig({ keyRotationRules: { default: ["primary", "extra_0"] } });
+  const id = "manifest-recovery-rotation-hook";
+  const context = { provider: "openai", model: "gpt-4o" };
+
+  const seen = runWithManifestRecovery(() => {
+    assert.deepEqual(resolveKeyForRequest(id, "P", ["E0"], "primary", context), {
+      keyId: "primary",
+      key: "P",
+    });
+    return getManifestRecovery();
+  });
+  assert.equal(seen, "rotation");
+  assert.equal(getManifestRecovery(), undefined, "outside the request there is no slot");
+  removeConnectionHealth(id);
+});
+
+test("A1: upstream sticky/fallback path and config-off never publish recovery", () => {
+  const context = { provider: "openai", model: "gpt-4o" };
+
+  // No matching rule -> upstream sticky path, no recovery note.
+  writeConfig({ keyRotationRules: { providers: { anthropic: ["extra_0"] } } });
+  const noMatch = runWithManifestRecovery(() => {
+    assert.deepEqual(resolveKeyForRequest("manifest-recovery-no-match", "P", ["E0"], "primary", {
+      provider: "x",
+      model: "y",
+    }), { keyId: "primary", key: "P" });
+    return getManifestRecovery();
+  });
+  assert.equal(noMatch, undefined);
+
+  // Config off (empty) -> no note even with provider/model context supplied.
+  writeConfig({});
+  const noConfig = runWithManifestRecovery(() => {
+    assert.deepEqual(
+      resolveKeyForRequest("manifest-recovery-no-config", "P", ["E0"], "primary", context),
+      { keyId: "primary", key: "P" }
+    );
+    return getManifestRecovery();
+  });
+  assert.equal(noConfig, undefined);
+
+  for (const key of ["manifest-recovery-no-match", "manifest-recovery-no-config"]) {
+    removeConnectionHealth(key);
+  }
+});
+
+test("A1: a rotation note cannot downgrade an already-higher recovery note", () => {
+  writeConfig({ keyRotationRules: { default: ["primary", "extra_0"] } });
+  const id = "manifest-recovery-precedence-hook";
+  const seen = runWithManifestRecovery(() => {
+    noteManifestRecovery("autofix");
+    resolveKeyForRequest(id, "P", ["E0"], "primary", {
+      provider: "openai",
+      model: "gpt-4o",
+    });
+    return getManifestRecovery();
+  });
+  assert.equal(seen, "autofix");
+  removeConnectionHealth(id);
 });

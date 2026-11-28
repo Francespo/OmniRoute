@@ -1,0 +1,11 @@
+{
+  "id": "vid_1",
+  "request_id": "req_1",
+  "status": "COMPLETED",
+  "progress": 100,
+  "seconds": 10,
+  "size": "720P",
+  "url": "https://cdn.example.test/clip.mp4",
+  "error": null,
+  "metrics": { "predict_time": 8.2 }
+}

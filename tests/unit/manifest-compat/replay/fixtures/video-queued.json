@@ -1,0 +1,12 @@
+{
+  "id": "vid_1",
+  "object": "video",
+  "model": "agnes-video-v2.0",
+  "status": "queued",
+  "created_at": 1700000000,
+  "progress": 0,
+  "seconds": 5,
+  "size": "720P",
+  "url": null,
+  "error": null
+}

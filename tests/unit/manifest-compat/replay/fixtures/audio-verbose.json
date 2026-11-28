@@ -1,0 +1,9 @@
+{
+  "text": "Buongiorno a tutti.",
+  "duration": 12.5,
+  "language": "italian",
+  "segments": [
+    { "start": 0, "end": 2.5, "text": "Buongiorno" },
+    { "start": 2.5, "end": 5, "text": "a tutti." }
+  ]
+}

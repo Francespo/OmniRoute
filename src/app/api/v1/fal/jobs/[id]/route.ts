@@ -13,6 +13,7 @@ import { recordFalDispatch } from "@/lib/fal/accounting";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
 import { createInjectionGuard } from "@/middleware/promptInjectionGuard";
+import { handleVideoTaskGet } from "@/lib/manifestCompat/asyncTasks";
 
 export const dynamic = "force-dynamic";
 type Context = { params: Promise<{ id: string }> };
@@ -123,6 +124,17 @@ async function pollQueue(job: FalJob, context: Authorized, signal: AbortSignal, 
 }
 
 export async function GET(request: Request, context: Context) {
+  const { id } = await context.params;
+  // Opt-in /v1/videos/{id} alias: vt_ tasks are local records whose provider
+  // polling still goes through this same fal job path. Everything else — and
+  // every request when asyncTasks.videos is absent — delegates verbatim.
+  const compat = await handleVideoTaskGet({
+    request,
+    id,
+    poll: (providerJobId, pollRequest) =>
+      track(pollRequest, { params: Promise.resolve({ id: providerJobId }) }, false),
+  });
+  if (compat) return compat;
   return track(request, context, false);
 }
 export async function DELETE(request: Request, context: Context) {

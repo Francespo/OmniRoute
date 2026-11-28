@@ -62,6 +62,15 @@ export interface OpencodeIdentityConfig {
   skipFreeTierForNonOpencode?: boolean;
 }
 
+export interface AsyncTasksConfig {
+  /** Emit and accept Manifest-style audio task objects / poll endpoints. */
+  audio?: boolean;
+  /** Emit and accept Manifest-style video task objects / poll endpoints. */
+  videos?: boolean;
+  /** TTL for stored task objects (default 24h). */
+  ttlSeconds?: number;
+}
+
 export interface ManifestCompatConfig {
   version?: 1;
   keyRotationRules?: KeyRotationRules;
@@ -69,4 +78,5 @@ export interface ManifestCompatConfig {
   egressPolicies?: EgressPolicy[];
   syntheticTiers?: Record<string, SyntheticTierMetadata>;
   opencodeIdentity?: OpencodeIdentityConfig;
+  asyncTasks?: AsyncTasksConfig;
 }

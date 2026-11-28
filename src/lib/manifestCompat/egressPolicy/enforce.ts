@@ -8,12 +8,20 @@
  *
  * A match that cannot be enforced here refuses dispatch (fail closed) rather
  * than silently allowing a direct egress: `baseUrl` pins the dispatch URL
- * prefix, while `proxyId` is NOT yet wired into the proxy registry from this
- * compatibility layer and is therefore rejected with an actionable error.
+ * prefix, while `proxyId` is satisfied only when the applied proxy context
+ * recorded by the request actually carries that registry id. This guard never
+ * consults PROXY_FAIL_OPEN — a matching compatibility policy cannot be opted
+ * out of at dispatch time.
  */
 
+import { getAppliedProxyContext } from "@omniroute/open-sse/utils/appliedProxyContext.ts";
 import { loadManifestCompatConfig } from "../config";
 import { assertEgressAllowed, resolveEgressPolicy } from "./policy";
+
+function appliedProxyId(): unknown {
+  const proxy = getAppliedProxyContext().getStore()?.proxy as { proxyId?: unknown } | null;
+  return proxy && typeof proxy === "object" ? proxy.proxyId : undefined;
+}
 
 export function assertManifestEgressAllowed(
   provider: string,
@@ -25,13 +33,19 @@ export function assertManifestEgressAllowed(
     model: model ?? "",
   });
   if (!decision) return;
-  if (decision.baseUrl === undefined) {
-    // A proxyId-only policy cannot be enforced at this seam yet. Refuse rather
-    // than let traffic go direct: operators must configure `baseUrl` until the
-    // registry lookup is wired.
+
+  if (decision.proxyId !== undefined && appliedProxyId() !== decision.proxyId) {
+    // No applied id (or the wrong proxy): the traffic would go direct / through a
+    // different gateway. Refuse rather than leak the operator's egress target.
     throw new Error(
-      `Egress policy for ${provider}/${model ?? ""} needs baseUrl (proxyId-only is not enforced yet)`
+      `Egress policy for ${provider}/${model ?? ""} requires applied proxy ${decision.proxyId}`
     );
   }
-  assertEgressAllowed(decision, url);
+  if (decision.baseUrl === undefined && decision.proxyId === undefined) {
+    // A match with no enforceable target must never be blessed as direct egress.
+    throw new Error(
+      `Egress policy for ${provider}/${model ?? ""} needs baseUrl or proxyId to be enforced`
+    );
+  }
+  if (decision.baseUrl !== undefined) assertEgressAllowed(decision, url);
 }

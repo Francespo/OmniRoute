@@ -129,6 +129,33 @@ export const LOCAL_PROVIDERS = {
     localDefault: "http://127.0.0.1:8080/v1",
     passthroughModels: true,
   },
+  "unsloth-studio": {
+    id: "unsloth-studio",
+    serviceKinds: ["llm"],
+    alias: "unsloth",
+    name: "Unsloth Studio",
+    icon: "memory",
+    color: "#E11D48",
+    textIcon: "US",
+    website: "https://docs.unsloth.ai",
+    authHint:
+      "API key optional (use any value, e.g. sk-no-key-required). Configure the Unsloth Studio OpenAI-compatible base URL (default: http://127.0.0.1:8888/v1). It can run locally or on a Tailscale host — point the connection base URL at the remote host; the existing provider-node host policy still governs which hosts are allowed.",
+    localDefault: "http://127.0.0.1:8888/v1",
+    passthroughModels: true,
+  },
+  prismml: {
+    id: "prismml",
+    serviceKinds: ["llm"],
+    alias: "prismml",
+    name: "PrismML",
+    icon: "memory",
+    color: "#6366F1",
+    textIcon: "PM",
+    authHint:
+      "API key optional (use any value, e.g. sk-no-key-required). Configure the PrismML OpenAI-compatible base URL (default: http://127.0.0.1:8080/v1). PrismML is a llama.cpp fork serving bonsai models (bonsai, bonsai-27b). Remote/Tailscale hosts are supplied through the connection base URL and remain governed by the existing provider-node host policy.",
+    localDefault: "http://127.0.0.1:8080/v1",
+    passthroughModels: true,
+  },
   triton: {
     id: "triton",
     serviceKinds: ["llm"],

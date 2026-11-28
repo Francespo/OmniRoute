@@ -1,0 +1,12 @@
+{
+  "id": "vid_1",
+  "object": "video",
+  "model": "agnes-video-v2.0",
+  "status": "completed",
+  "created_at": 1700000000,
+  "progress": 100,
+  "seconds": 10,
+  "size": "720P",
+  "url": "https://cdn.example.test/clip.mp4",
+  "error": null
+}

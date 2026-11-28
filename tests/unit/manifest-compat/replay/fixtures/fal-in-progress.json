@@ -1,0 +1,8 @@
+{
+  "id": "vid_1",
+  "request_id": "req_1",
+  "status": "IN_PROGRESS",
+  "queue_position": 0,
+  "progress": 0.5,
+  "metrics": { "predict_time": 2.5 }
+}
