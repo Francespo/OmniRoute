@@ -1,0 +1,1 @@
+- **feat(manifest-compat):** final no-credential parity pass — success-derived `rotation` and `fallback` recovery attribution, curated model pool with management API and twice-daily refresh, guarded live `/props` metadata overlay, US-egress health panel, playground media runs with history, and 15-entry touch-drag fallback chains.
