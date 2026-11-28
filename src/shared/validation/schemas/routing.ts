@@ -13,6 +13,7 @@ import {
   isForbiddenCustomHeaderName,
 } from "@/shared/constants/upstreamHeaders";
 import { MAX_TIMER_TIMEOUT_MS } from "@/shared/utils/runtimeTimeouts";
+import { MAX_FALLBACKS } from "@/shared/constants/fallbackLimits";
 
 import { modelIdSchema, jsonObjectSchema, resetStatsActionSchema } from "./misc.ts";
 
@@ -26,7 +27,10 @@ export const fallbackChainEntrySchema = z
 
 export const registerFallbackSchema = z.object({
   model: modelIdSchema,
-  chain: z.array(fallbackChainEntrySchema).min(1, "chain must contain at least one provider"),
+  chain: z
+    .array(fallbackChainEntrySchema)
+    .min(1, "chain must contain at least one provider")
+    .max(MAX_FALLBACKS, `chain must contain at most ${MAX_FALLBACKS} providers`),
 });
 
 export const removeFallbackSchema = z.object({

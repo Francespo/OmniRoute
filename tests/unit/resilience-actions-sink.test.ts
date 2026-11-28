@@ -59,4 +59,8 @@ test("6. manifest_recovery survives reads as a closed string enum", () => {
     parseResilienceActions(JSON.stringify({ rotations: 1, manifest_recovery: "rotation" })),
     { rotations: 1, manifest_recovery: "rotation" }
   );
+  assert.deepEqual(
+    parseResilienceActions(JSON.stringify({ rotations: 1, manifest_recovery: "fallback" })),
+    { rotations: 1, manifest_recovery: "fallback" }
+  );
 });

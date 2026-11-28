@@ -20,8 +20,16 @@ import {
   catalogJsonResponse,
   parseCatalogPage,
 } from "@/app/api/v1/models/catalogPagination";
-import { loadManifestCompatConfig } from "@/lib/manifestCompat/config";
-import type { CatalogVariantConfig, ManifestCompatConfig } from "@/lib/manifestCompat/types";
+import {
+  loadManifestCompatConfig,
+  resolveCatalogOwner,
+  resolveModelCatalogSelection,
+} from "@/lib/manifestCompat/config";
+import type {
+  CatalogVariantConfig,
+  ManifestCompatConfig,
+  ModelCatalogConfig,
+} from "@/lib/manifestCompat/types";
 
 import { buildErrorBody } from "@omniroute/open-sse/utils/error";
 
@@ -54,29 +62,68 @@ export function parseManifestVariant(searchParams: URLSearchParams): string | nu
   return VARIANT_PATTERN.test(value) ? value : null;
 }
 
+/** Curated selection injected by the management API (never persisted as rows). */
+export type CatalogSelection = { config: ModelCatalogConfig; stored: boolean };
+
+/** Provider ids a catalog row can answer to, used by `synthetic-providers`. */
+function rowProviderIds(row: Record<string, unknown>): string[] {
+  const ids: string[] = [];
+  const push = (value: unknown) => {
+    if (typeof value === "string" && value.trim()) ids.push(value.trim().toLowerCase());
+  };
+  for (const key of ["provider", "provider_id", "providerId", "owned_by", "ownedBy"]) {
+    push(row?.[key]);
+  }
+  if (typeof row?.id === "string") {
+    const slash = row.id.indexOf("/");
+    if (slash > 0) push(row.id.slice(0, slash));
+  }
+  return [...new Set(ids)];
+}
+
 /**
  * Narrow catalog rows for a configured variant. `include` is a whitelist of
- * model ids (empty means every id), `exclude` always wins. Unknown variants
- * return the input untouched; rows are never added, only removed.
+ * model ids (empty means every id), `exclude` always wins. A stored A5 selection
+ * injects ids for `synthetic-pool` (as the include set) and `synthetic-providers`
+ * (as a provider predicate); `synthetic` keeps its static-only behaviour.
+ * Every stage only removes rows — ids are never invented or added.
  */
 export function filterCatalogByVariant(
   rows: Array<Record<string, unknown>>,
   variant: string,
-  config: ManifestCompatConfig = loadManifestCompatConfig()
+  config: ManifestCompatConfig = loadManifestCompatConfig(),
+  selection: CatalogSelection | null = null
 ): Array<Record<string, unknown>> {
   const variants = config?.catalogVariants;
-  if (!variants || typeof variants !== "object") return rows;
-  const rule: CatalogVariantConfig | undefined = variants[variant];
-  if (!rule || typeof rule !== "object") return rows;
+  const rawRule = variants && typeof variants === "object" ? variants[variant] : undefined;
+  const rule: CatalogVariantConfig | undefined =
+    rawRule && typeof rawRule === "object" ? rawRule : undefined;
 
-  const include = Array.isArray(rule.include) ? new Set(rule.include) : null;
-  const exclude = Array.isArray(rule.exclude) ? new Set(rule.exclude) : null;
-  if ((!include || include.size === 0) && (!exclude || exclude.size === 0)) return rows;
+  const include = new Set<string>(Array.isArray(rule?.include) ? rule!.include : []);
+  const exclude = new Set<string>(Array.isArray(rule?.exclude) ? rule!.exclude : []);
+
+  // A stored row is the authoritative selection; with no row the existing static
+  // `catalogVariants` rules remain the fallback. An empty stored list is treated
+  // as "no selection" so it can never blank a catalog by accident.
+  const stored = selection?.stored === true;
+  if (stored && variant === "synthetic-pool" && selection!.config.pool_model_ids.length > 0) {
+    include.clear();
+    for (const id of selection!.config.pool_model_ids) include.add(id);
+  }
+  const providers = new Set<string>();
+  if (stored && variant === "synthetic-providers") {
+    for (const id of selection!.config.custom_provider_ids) providers.add(id.toLowerCase());
+  }
+
+  if (include.size === 0 && exclude.size === 0 && providers.size === 0) return rows;
 
   return rows.filter((row) => {
     const id = row && typeof row.id === "string" ? row.id : null;
-    if (id !== null && exclude?.has(id)) return false;
-    if (include && include.size > 0 && (id === null || !include.has(id))) return false;
+    if (id !== null && exclude.has(id)) return false;
+    if (include.size > 0 && (id === null || !include.has(id))) return false;
+    if (providers.size > 0 && !rowProviderIds(row).some((provider) => providers.has(provider))) {
+      return false;
+    }
     return true;
   });
 }
@@ -130,9 +177,15 @@ export async function getVariantCatalogResponse(
 
   const body = (await response.json()) as { data?: unknown } & Record<string, unknown>;
   const rows = Array.isArray(body?.data) ? (body.data as Array<Record<string, unknown>>) : [];
-  // Variant scope first, then the same discovery predicates the normal filtered
-  // route uses. Each stage can only remove rows.
-  let narrowed = filterCatalogByVariant(rows, variant);
+  // Variant scope first (static rules + any stored curated selection), then the
+  // same discovery predicates the normal filtered route uses. Each stage can
+  // only remove rows.
+  let narrowed = filterCatalogByVariant(
+    rows,
+    variant,
+    loadManifestCompatConfig(),
+    resolveModelCatalogSelection(resolveCatalogOwner(request))
+  );
   if (discovery) narrowed = filterCatalogModels(narrowed, discovery);
 
   const page = parseCatalogPage(request);

@@ -187,3 +187,91 @@ test("call log: token/cost columns are unchanged by the recovery merge", async (
   const withoutRow = db.prepare(`SELECT ${cols} FROM call_logs WHERE id = ?`).get(withoutId);
   assert.deepEqual(withRow, withoutRow, "recovery publish touched no token or cost column");
 });
+
+// ---------------------------------------------------------------------------
+// Success-only rotation attribution (derived from the per-attempt snapshot)
+// The selection-time note was removed: an ordered key may still fail, so only
+// a 2xx row whose snapshot proves a rotation is attributed as `rotation`.
+// ---------------------------------------------------------------------------
+
+test("call log: a successful rotated attempt derives manifest_recovery=rotation from its snapshot", async () => {
+  const id = "manifest-recovery-derived-rotation";
+  await runWithManifestRecovery(async () => {
+    await runWithResilienceActionsContext(async () => {
+      noteResilienceAction({ rotations: 1 });
+      await saveCallLog(entry(id, 200));
+    });
+  });
+  assert.deepEqual(parseResilienceActions(rowFor(id)?.resilience_actions), {
+    rotations: 1,
+    manifest_recovery: "rotation",
+  });
+});
+
+test("call log: rotated leg fails, fallback succeeds -> fallback (not rotation)", async () => {
+  const failId = "manifest-recovery-rotated-failed";
+  const okId = "manifest-recovery-fallback-after-rotation";
+  await runWithManifestRecovery(async () => {
+    // Leg 1: ordered key selected (rotations:1) but the attempt failed (5xx).
+    await runWithResilienceActionsContext(async () => {
+      noteResilienceAction({ rotations: 1 });
+      await saveCallLog(entry(failId, 500));
+    });
+    // Leg 2: a different model was tried and succeeded -> fallback publisher.
+    noteManifestRecovery("fallback");
+    await runWithResilienceActionsContext(async () => {
+      await saveCallLog(entry(okId, 200));
+    });
+  });
+  // The per-attempt ledger is persisted even on failure, but the category is not.
+  assert.deepEqual(parseResilienceActions(rowFor(failId)?.resilience_actions), { rotations: 1 });
+  assert.deepEqual(parseResilienceActions(rowFor(okId)?.resilience_actions), {
+    manifest_recovery: "fallback",
+  });
+});
+
+test("call log: rotation and fallback on a successful request resolve to rotation", async () => {
+  const id = "manifest-recovery-rotation-beats-fallback";
+  await runWithManifestRecovery(async () => {
+    noteManifestRecovery("fallback");
+    await runWithResilienceActionsContext(async () => {
+      noteResilienceAction({ rotations: 1 });
+      await saveCallLog(entry(id, 200));
+    });
+  });
+  assert.deepEqual(parseResilienceActions(rowFor(id)?.resilience_actions), {
+    rotations: 1,
+    manifest_recovery: "rotation",
+  });
+});
+
+test("call log: an alias-only requested/model difference is not fallback", async () => {
+  const id = "manifest-recovery-alias-only";
+  await runWithManifestRecovery(async () => {
+    await saveCallLog({
+      ...entry(id, 200),
+      requestedModel: "vendor/alias",
+      model: "vendor/real-model",
+    });
+  });
+  assert.equal(
+    rowFor(id)?.resilience_actions,
+    null,
+    "model-name differences must never imply a fallback"
+  );
+});
+
+test("call log: rotations on a non-2xx row keep the ledger but publish no category", async () => {
+  const id = "manifest-recovery-rotations-non-2xx";
+  await runWithManifestRecovery(async () => {
+    await runWithResilienceActionsContext(async () => {
+      noteResilienceAction({ rotations: 1 });
+      await saveCallLog(entry(id, 503));
+    });
+  });
+  assert.deepEqual(
+    parseResilienceActions(rowFor(id)?.resilience_actions),
+    { rotations: 1 },
+    "the 2xx gate blocks derived rotation, but the per-attempt ledger survives"
+  );
+});

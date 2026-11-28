@@ -71,6 +71,22 @@ export interface AsyncTasksConfig {
   ttlSeconds?: number;
 }
 
+/**
+ * A5 curated model pool. Stored in a dedicated `key_value` namespace (not in the
+ * JSON compatibility config): the management API owns these lists, while the
+ * static `catalogVariants` rules stay the fallback when no selection exists.
+ */
+export interface ModelCatalogConfig {
+  /** Model ids injected as the include set of the `synthetic-pool` variant. */
+  pool_model_ids: string[];
+  /** Provider ids that keep rows in the `synthetic-providers` variant. */
+  custom_provider_ids: string[];
+}
+
+/** Bounds shared by the zod route schema and the storage normalizer. */
+export const MODEL_CATALOG_MAX_ENTRIES = 1000;
+export const MODEL_CATALOG_MAX_ENTRY_CHARS = 512;
+
 export interface ManifestCompatConfig {
   version?: 1;
   keyRotationRules?: KeyRotationRules;
@@ -79,4 +95,9 @@ export interface ManifestCompatConfig {
   syntheticTiers?: Record<string, SyntheticTierMetadata>;
   opencodeIdentity?: OpencodeIdentityConfig;
   asyncTasks?: AsyncTasksConfig;
+  /**
+   * Optional curated selection mirrored from the management API. The JSON file
+   * remains the fallback for variants that have no stored selection.
+   */
+  modelCatalog?: Partial<ModelCatalogConfig>;
 }

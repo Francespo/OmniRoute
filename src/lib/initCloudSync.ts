@@ -6,6 +6,7 @@ import { getJobRegistry } from "@/lib/jobRegistry";
 import { registerBudgetResetJob } from "@/lib/jobs/budgetResetJob";
 import { registerTokenHealthCheck } from "@/lib/jobs/tokenHealthCheckJob";
 import { registerLogExportJob } from "@/lib/jobs/logExportJob";
+import { registerManifestCatalogRefreshJob } from "@/lib/jobs/manifestCatalogRefreshJob";
 import { backfillVolcPlanAutoSync } from "@/lib/providers/volcPlanAutoSyncBackfill";
 
 // Initialize runtime background sync services once per server process.
@@ -47,6 +48,7 @@ export async function ensureCloudSyncInitialized() {
       registerBudgetResetJob(registry);
       registerTokenHealthCheck(registry);
       registerLogExportJob(registry);
+      registerManifestCatalogRefreshJob(registry);
       await registry.startAll();
 
       initialized = true;

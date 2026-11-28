@@ -4,11 +4,17 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 
+import { resetDbInstance } from "@/lib/db/core";
+import {
+  deleteManifestCatalogConfig,
+  saveManifestCatalogConfig,
+} from "@/lib/db/manifestCatalogConfig";
 import { clearManifestCompatConfigCache } from "@/lib/manifestCompat/config";
 import {
   filterCatalogByVariant,
   getVariantCatalogResponse,
   parseManifestVariant,
+  type CatalogSelection,
 } from "@/lib/manifestCompat/catalogVariants/variants";
 import type { ManifestCompatConfig } from "@/lib/manifestCompat/types";
 
@@ -18,6 +24,11 @@ test.afterEach(() => {
   if (originalConfigPath === undefined) delete process.env.MANIFEST_COMPAT_CONFIG;
   else process.env.MANIFEST_COMPAT_CONFIG = originalConfigPath;
   clearManifestCompatConfigCache();
+  deleteManifestCatalogConfig();
+});
+
+test.after(() => {
+  resetDbInstance();
 });
 
 /** Point the real (file-backed) config loader at a temporary config for one test. */
@@ -318,4 +329,74 @@ test("discovery params without a valid variant still bypass the variant path", a
   );
   assert.equal(result, null);
   assert.equal(calls, 0);
+});
+
+const storedPool: CatalogSelection = {
+  stored: true,
+  config: { pool_model_ids: ["c", "a", "missing-id"], custom_provider_ids: [] },
+};
+
+test("synthetic-pool injects stored pool ids as the include set without adding rows", () => {
+  const config: ManifestCompatConfig = {
+    catalogVariants: { "synthetic-pool": { include: ["a", "b", "c", "d"] } },
+  };
+  const result = filterCatalogByVariant(rows, "synthetic-pool", config, storedPool);
+  assert.deepEqual(result, [{ id: "a" }, { id: "c" }]);
+  assert.ok(result.every((row) => rows.includes(row)));
+});
+
+test("synthetic-providers keeps only rows matching a stored provider id", () => {
+  const providerRows = [
+    { id: "openai/gpt-5", provider: "openai" },
+    { id: "anthropic/claude", owned_by: "anthropic" },
+    { id: "custom-x/local-model" },
+    { id: "unlisted" },
+  ];
+  const config: ManifestCompatConfig = { catalogVariants: {} };
+  const selection: CatalogSelection = {
+    stored: true,
+    config: { pool_model_ids: [], custom_provider_ids: ["openai", "CUSTOM-X"] },
+  };
+  const result = filterCatalogByVariant(providerRows, "synthetic-providers", config, selection);
+  assert.deepEqual(result, [providerRows[0], providerRows[2]]);
+  assert.ok(result.every((row) => providerRows.includes(row)));
+});
+
+test("synthetic keeps its static-only behavior and ignores stored ids", () => {
+  const config: ManifestCompatConfig = {
+    catalogVariants: { synthetic: { include: ["a", "b"] } },
+  };
+  assert.deepEqual(filterCatalogByVariant(rows, "synthetic", config, storedPool), [
+    { id: "a" },
+    { id: "b" },
+  ]);
+});
+
+test("without a stored selection the existing static variant rules remain the fallback", () => {
+  const config: ManifestCompatConfig = {
+    catalogVariants: { "synthetic-pool": { include: ["b"] } },
+  };
+  const selection: CatalogSelection = {
+    stored: false,
+    config: storedPool.config,
+  };
+  assert.deepEqual(filterCatalogByVariant(rows, "synthetic-pool", config, selection), [{ id: "b" }]);
+});
+
+test("catalog requests use the stored owner selection with discovery, Codex and paging intact", async () => {
+  saveManifestCatalogConfig({ pool_model_ids: ["b", "c"] }, "team-a");
+  const request = new Request(
+    "https://gateway.local/v1/models?manifest_variant=synthetic-pool&limit=1",
+    { headers: { "x-manifest-owner": "team-a", originator: "codex_cli_rs" } }
+  );
+  const response = await getVariantCatalogResponse(request, async () =>
+    Response.json({ object: "list", data: rows })
+  );
+  assert.deepEqual(await response!.json(), {
+    object: "list",
+    data: [{ id: "b" }],
+    has_more: true,
+    last_id: "b",
+    models: [],
+  });
 });

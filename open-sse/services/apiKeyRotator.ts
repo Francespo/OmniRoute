@@ -16,7 +16,6 @@
  */
 
 import { loadManifestCompatConfig } from "@/lib/manifestCompat/config";
-import { noteManifestRecovery } from "@/lib/manifestCompat/recovery/recoveryContext";
 import { noteResilienceAction } from "@/lib/usage/resilienceActionsContext";
 import {
   createRotationState,
@@ -563,12 +562,12 @@ export function resolveKeyForRequest(
         // Best-effort attribution for the existing per-attempt resilience
         // ledger (call_logs.resilience_actions). Only an actual ordered-rule
         // selection counts as a rotation — the upstream sticky / round-robin
-        // falls through below must not be attributed here.
+        // falls through below must not be attributed here. This stays at key
+        // selection: it is a per-attempt ledger entry, not a request-level
+        // recovery note. An ordered key can still fail later, so the
+        // request-level `rotation` category is derived only from a SUCCESSFUL
+        // attempt's snapshot in the call-log sink (see callLogs.ts).
         noteResilienceAction({ rotations: 1 });
-        // A1: same ordered-rule selection is a "rotation" in Manifest's
-        // request-level recovery category. The upstream sticky / round-robin
-        // fall-through below deliberately does NOT publish it.
-        noteManifestRecovery("rotation");
         return selected;
       }
     }

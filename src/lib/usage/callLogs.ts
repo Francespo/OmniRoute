@@ -30,7 +30,10 @@ import { markRequestPersistedById, updateRequestTokensById } from "./usageHistor
 import { getCallLogApiKeyContext } from "./callLogApiKeyContext";
 import { serializeResilienceActions, resetResilienceActions } from "./resilienceActionsContext";
 import { parseResilienceActions } from "./resilienceActionsParse";
-import { getManifestRecovery } from "@/lib/manifestCompat/recovery/recoveryContext";
+import {
+  getManifestRecovery,
+  noteManifestRecovery,
+} from "@/lib/manifestCompat/recovery/recoveryContext";
 import {
   seedPendingContinuationState,
   clearPendingContinuationState,
@@ -640,19 +643,29 @@ async function buildCallLogRow(entry: any, metadataOnly = false): Promise<Prepar
     responseStatus >= 200 &&
     responseStatus < 300
   ) {
+    // Read/parse the already-captured per-attempt snapshot here, before any
+    // await. No new ledger row, token/cost write, or accounting call.
+    let merged: Record<string, unknown> = {};
+    if (typeof resilienceActions === "string" && resilienceActions.length > 0) {
+      try {
+        const parsed: unknown = JSON.parse(resilienceActions);
+        if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
+          merged = parsed as Record<string, unknown>;
+        }
+      } catch {
+        /* a corrupt ledger string must not discard a note already in the slot */
+      }
+    }
+    // Rotation is success-only: the selection-time note was removed because an
+    // ordered key may still fail later. THIS successful attempt's snapshot is
+    // the only proof a rotation actually helped, so publish it here through
+    // the same rank precedence as every other note (a same-model retry outranks
+    // a different-model fallback; an autofix note still outranks rotation).
+    if (typeof merged.rotations === "number" && merged.rotations > 0) {
+      noteManifestRecovery("rotation");
+    }
     const recovery = getManifestRecovery();
     if (recovery !== undefined) {
-      let merged: Record<string, unknown> = {};
-      if (typeof resilienceActions === "string" && resilienceActions.length > 0) {
-        try {
-          const parsed: unknown = JSON.parse(resilienceActions);
-          if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
-            merged = parsed as Record<string, unknown>;
-          }
-        } catch {
-          /* a corrupt ledger string must not discard the recovery category */
-        }
-      }
       resilienceActions = JSON.stringify({ ...merged, manifest_recovery: recovery });
     }
   }

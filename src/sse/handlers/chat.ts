@@ -132,7 +132,10 @@ import { guardrailRegistry, resolveDisabledGuardrails } from "@/lib/guardrails";
 import { getActiveRequestTokenVault } from "@/lib/pii/tokenVault";
 import { runWithRequestTokenVault } from "@/lib/pii/requestTokenVaultScope";
 import { runWithCallerIdentity } from "@/lib/manifestCompat/opencodeIdentity/callerContext";
-import { runWithManifestRecovery } from "@/lib/manifestCompat/recovery/recoveryContext";
+import {
+  runWithManifestRecovery,
+  noteManifestRecovery,
+} from "@/lib/manifestCompat/recovery/recoveryContext";
 import {
   resolveModelOrError,
   comboTargetCredentialProviderId,
@@ -1440,6 +1443,9 @@ async function handleAdmittedChat(
           { signal: signal ?? undefined, source: "global-fallback" }
         );
         if (fallbackResponse.ok) {
+          // A1: success-confirmed cross-model fallback — emit only once the
+          // fallback response is known to be 2xx.
+          noteManifestRecovery("fallback");
           log.info("GLOBAL_FALLBACK", `Global fallback ${fallbackModel} succeeded`);
           recordTelemetry(telemetry);
           return withModalityBridgeHeader(
@@ -3001,8 +3007,12 @@ async function handleSingleModelChat(
               Boolean(comboName) // isCombo if comboName exists
             );
 
-            if (fallbackResponse.ok)
+            if (fallbackResponse.ok) {
+              // A1: success-confirmed cross-model fallback — only a 2xx
+              // emergency fallback response is attributed as `fallback`.
+              noteManifestRecovery("fallback");
               return markEmergencyFallback(fallbackResponse, currentModelStr, fallbackModelStr);
+            }
 
             log.warn(
               "EMERGENCY_FALLBACK",

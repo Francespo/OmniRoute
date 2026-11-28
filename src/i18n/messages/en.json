@@ -9946,7 +9946,20 @@
       "statsEmpty": "No detections yet.",
       "statsRequest": "Requests"
     },
-    "jev": "Jev"
+    "jev": "Jev",
+    "fallbackChainEditor": {
+      "title": "Fallback chains",
+      "description": "Ordered providers tried when the primary model fails.",
+      "provider": "Provider",
+      "priority": "Priority",
+      "enabled": "Enabled",
+      "addProvider": "Add provider",
+      "remove": "Remove",
+      "save": "Save chain",
+      "chainLimit": "Up to {max} providers per chain.",
+      "chainTooLong": "A chain cannot contain more than {max} providers.",
+      "empty": "No fallback providers configured."
+    }
   },
   "contextRtk": {
     "title": "RTK Engine",
@@ -12718,7 +12731,43 @@
     "notMeasured": "Not measured",
     "upstream4xx": "{count} upstream client errors",
     "upstream5xx": "{count} upstream server errors",
-    "uniformEgressLine": "{affected} of {exits} exits fail together on {provider} (last {hours}h) — not an exit problem"
+    "uniformEgressLine": "{affected} of {exits} exits fail together on {provider} (last {hours}h) — not an exit problem",
+    "egressPanel": {
+      "title": "US egress policies",
+      "description": "Route selected models through a US gateway. A policy needs a registry proxy or a gateway base URL; missing targets fail closed.",
+      "providerFilter": "Provider",
+      "authTypeFilter": "Auth type",
+      "filterAll": "All providers",
+      "tableModel": "Model",
+      "tableDisplayName": "Display name",
+      "tableSupports": "US egress configured",
+      "tableAvailable": "Target available",
+      "tableEgress": "Effective egress",
+      "tableExplicit": "Model-specific rule",
+      "egressDirect": "Direct",
+      "egressUs": "US",
+      "explicitYes": "Yes",
+      "explicitNo": "Inherited",
+      "actionDirect": "Use direct egress",
+      "actionUs": "Use US egress",
+      "saveSuccess": "Egress policy updated",
+      "saveError": "Could not update the egress policy",
+      "noTarget": "No US egress target is configured. Set a proxy or base URL in the compatibility config first.",
+      "healthTitle": "Egress health",
+      "healthConfigured": "Configured",
+      "healthNotConfigured": "No egress policy configured",
+      "healthReachable": "Target reachable",
+      "healthStatus": "Status",
+      "healthTarget": "Target",
+      "healthLatency": "Latency",
+      "healthNoProbe": "Health is derived from recorded proxy observations; this panel makes no new probe.",
+      "statusHealthy": "Healthy",
+      "statusDegraded": "Degraded",
+      "statusDown": "Down",
+      "statusUnknown": "Unknown",
+      "statusMissingProxy": "Proxy not found",
+      "notMeasured": "Not measured"
+    }
   },
   "playground": {
     "title": "Model Playground",
@@ -12926,7 +12975,55 @@
       "runButton": "Run",
       "promptPlaceholder": "Enter your message… (Enter to send, Shift+Enter for newline)"
     },
-    "playgroundTabs": "Playground modes"
+    "playgroundTabs": "Playground modes",
+    "compatRun": {
+      "outputKind": "Output type",
+      "kindText": "Text",
+      "kindImage": "Image",
+      "kindVideo": "Video",
+      "providerKeyLabel": "Key label",
+      "providerKeyLabelHint": "Select a configured connection label, or enter a model id.",
+      "model": "Model",
+      "prompt": "Prompt",
+      "run": "Run",
+      "cancel": "Cancel",
+      "streaming": "Streaming…",
+      "eventDelta": "Delta",
+      "eventProgress": "Progress",
+      "eventDone": "Done",
+      "errorNoModel": "Choose a model or key label first",
+      "errorNoPrompt": "Enter a prompt first",
+      "ndjson": "NDJSON"
+    },
+    "compatModels": {
+      "title": "Playground models",
+      "description": "Models available to the playground, with synthetic-tier annotations.",
+      "native": "Native",
+      "synthetic": "Synthetic",
+      "tier": "Tier",
+      "outputModality": "Output modality",
+      "empty": "No models are available yet.",
+      "filterSynthetic": "Only synthetic models"
+    },
+    "compatRuns": {
+      "title": "Run history",
+      "empty": "No runs saved yet.",
+      "name": "Run name",
+      "rename": "Rename",
+      "star": "Star",
+      "unstar": "Unstar",
+      "starred": "Starred",
+      "delete": "Delete",
+      "deleteConfirm": "Delete this run?",
+      "createdAt": "Created",
+      "status": "Status",
+      "statusPending": "Pending",
+      "statusCompleted": "Completed",
+      "statusFailed": "Failed",
+      "outputKind": "Output type",
+      "result": "Result",
+      "saveError": "Could not save the run"
+    }
   },
   "miniPlayground": {
     "endpoint": "Endpoint",

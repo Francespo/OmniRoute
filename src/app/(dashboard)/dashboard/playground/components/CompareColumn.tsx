@@ -8,6 +8,13 @@ import { useTranslations } from "next-intl";
 import { useCopyToClipboard } from "@/shared/hooks/useCopyToClipboard";
 import type { StreamMetrics } from "@/shared/schemas/playground";
 import MarkdownMessage from "./MarkdownMessage";
+import PlaygroundMediaOutput, {
+  PlaygroundRouteChips,
+  type PlaygroundMedia,
+  type PlaygroundMediaLabels,
+  type PlaygroundOutputKind,
+  type PlaygroundRouteInfo,
+} from "./PlaygroundMediaOutput";
 import ProviderMetrics from "./ProviderMetrics";
 
 export type ColumnStatus = "idle" | "streaming" | "done" | "error";
@@ -19,25 +26,52 @@ export interface CompareColumnData {
   metrics: StreamMetrics;
   response: string;
   errorMessage?: string;
+  /** Optional media presentation fields; absent columns stay text-only. */
+  kind?: PlaygroundOutputKind;
+  media?: PlaygroundMedia;
+  route?: PlaygroundRouteInfo;
+  providerKeyLabel?: string;
 }
 
 interface CompareColumnProps {
   column: CompareColumnData;
   onCancel: (id: string) => void;
   onRemove: (id: string) => void;
+  /** Top-level overrides, so callers can pass media without reshaping column state. */
+  kind?: PlaygroundOutputKind;
+  media?: PlaygroundMedia;
+  route?: PlaygroundRouteInfo;
+  providerKeyLabel?: string;
+  onProviderKeyClick?: (id: string) => void;
+  mediaLabels?: Partial<PlaygroundMediaLabels>;
 }
 
 /**
  * CompareColumn — a single column in the Compare tab.
  * Shows the model name, streaming response (via MarkdownMessage), and ProviderMetrics.
  */
-export default function CompareColumn({ column, onCancel, onRemove }: CompareColumnProps) {
+export default function CompareColumn({
+  column,
+  onCancel,
+  onRemove,
+  kind: kindOverride,
+  media: mediaOverride,
+  route: routeOverride,
+  providerKeyLabel: keyOverride,
+  onProviderKeyClick,
+  mediaLabels,
+}: CompareColumnProps) {
   const t = useTranslations("playground");
   const { copied, copy } = useCopyToClipboard();
   const { id, model, status, metrics, response, errorMessage } = column;
+  const kind = kindOverride ?? column.kind ?? "text";
+  const media = mediaOverride ?? column.media;
+  const route = routeOverride ?? column.route;
+  const providerKeyLabel = keyOverride ?? column.providerKeyLabel;
+  const hasMediaOutput = kind !== "text" && Boolean(media);
 
   return (
-    <div className="flex flex-col h-full border-r border-border last:border-r-0 min-w-0 min-h-0 overflow-hidden">
+    <div className="flex flex-col h-full border-r border-border last:border-r-0 min-w-0 min-h-0 max-w-full overflow-hidden">
       {/* Column header */}
       <div className="flex items-center justify-between px-3 py-2 border-b border-border bg-bg-alt shrink-0">
         <div className="flex items-center gap-2 min-w-0">
@@ -57,6 +91,18 @@ export default function CompareColumn({ column, onCancel, onRemove }: CompareCol
           <span className="text-xs font-medium text-text-main truncate" title={model}>
             {model || <span className="text-text-muted italic">{t("noModel")}</span>}
           </span>
+          {!hasMediaOutput && (
+            <div className="flex min-w-0 shrink items-center gap-1">
+              <PlaygroundRouteChips
+                route={route}
+                providerKeyLabel={providerKeyLabel}
+                onProviderKeyClick={
+                  onProviderKeyClick ? () => onProviderKeyClick(id) : undefined
+                }
+                labels={mediaLabels}
+              />
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-1 shrink-0">
@@ -101,7 +147,18 @@ export default function CompareColumn({ column, onCancel, onRemove }: CompareCol
       )}
 
       {/* Response content */}
-      <div className="flex-1 overflow-y-auto px-3 py-3 text-sm">
+      <div className="flex-1 overflow-y-auto px-3 py-3 text-sm min-w-0">
+        {hasMediaOutput && status !== "idle" && status !== "error" && (
+          <PlaygroundMediaOutput
+            kind={kind}
+            media={media}
+            route={route}
+            providerKeyLabel={providerKeyLabel}
+            onProviderKeyClick={onProviderKeyClick ? () => onProviderKeyClick(id) : undefined}
+            labels={mediaLabels}
+          />
+        )}
+
         {status === "idle" && <p className="text-text-muted text-xs italic">{t("readyToRun")}</p>}
 
         {status === "error" && (
@@ -111,14 +168,14 @@ export default function CompareColumn({ column, onCancel, onRemove }: CompareCol
           </div>
         )}
 
-        {status === "streaming" && response === "" && (
+        {!hasMediaOutput && status === "streaming" && response === "" && (
           <div className="flex items-center gap-2 text-text-muted text-xs">
             <span className="inline-block w-1.5 h-4 bg-primary/60 animate-pulse rounded-sm" />
             {t("waitingForResponse")}
           </div>
         )}
 
-        {(status === "streaming" || status === "done") && response !== "" && (
+        {!hasMediaOutput && (status === "streaming" || status === "done") && response !== "" && (
           <MarkdownMessage content={response} />
         )}
       </div>

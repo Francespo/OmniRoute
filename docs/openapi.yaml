@@ -10975,6 +10975,199 @@ paths:
         "200":
           description: CodeWhale config entry removed.
 
+  /api/manifest-compat/model-catalog:
+    get:
+      tags:
+        - System
+      summary: Read the curated Manifest model-catalog selection
+      description: >-
+        Management-only. Returns the stored id lists plus selectable ids derived
+        from the current catalog/provider data; options are never persisted.
+      x-internal: true
+      responses:
+        "200":
+          description: Current selection and derived options.
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+    patch:
+      tags:
+        - System
+      summary: Update the curated Manifest model-catalog selection
+      description: >-
+        Management-only. Replaces one or both id lists; omitted lists are kept.
+        Each list accepts at most 1000 entries of at most 512 characters.
+      x-internal: true
+      responses:
+        "200":
+          description: Updated selection and derived options.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+
+  /api/manifest-compat/egress/models:
+    get:
+      tags:
+        - System
+      summary: List Manifest US-egress model rows
+      description: >-
+        Management-only. Derives {model, display_name, supports_us_egress,
+        us_egress_available, egress, explicit} rows from the compatibility config,
+        native catalog data and the proxy registry. Makes no provider call.
+        Optional `provider` and `authType` query filters.
+      x-internal: true
+      responses:
+        "200":
+          description: Egress model rows.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+    patch:
+      tags:
+        - System
+      summary: Toggle US egress for one provider/model
+      description: >-
+        Management-only. Accepts `{provider, model, egress: direct|us, authType?}`.
+        Validates the model/provider against native catalog data, reuses an existing
+        enforceable target, atomically rewrites only `egressPolicies` in the JSON
+        compatibility config, and invalidates the loader cache. Never writes secrets.
+      x-internal: true
+      responses:
+        "200":
+          description: Updated egress row.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+
+  /api/manifest-compat/egress/health:
+    get:
+      tags:
+        - System
+      summary: Read Manifest US-egress health
+      description: >-
+        Management-only. Reports `{configured, reachable, status, target,
+        latency_ms}` from the compatibility config and recorded proxy health
+        statistics. Never opens a new outbound probe.
+      x-internal: true
+      responses:
+        "200":
+          description: Egress health verdict.
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+
+  /api/playground/run:
+    post:
+      tags:
+        - Playground
+      summary: Stream one Playground run
+      description: >-
+        Management/auth gated. Validates `{model|providerKeyLabel, outputKind,
+        prompt|messages, media options}` and delegates once to the native
+        chat/image/video handler. Streams `delta`, `progress` and `done` events as
+        SSE (or NDJSON with `?format=ndjson`). Accounting stays in the delegate.
+      x-internal: true
+      responses:
+        "200":
+          description: Event stream.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+
+  /api/playground/models:
+    get:
+      tags:
+        - Playground
+      summary: List Playground models with synthetic-tier annotations
+      description: >-
+        Management-only. Catalog rows annotated with `synthetic`, `tier` and
+        `outputModality` from the compatibility config's `syntheticTiers`.
+      x-internal: true
+      responses:
+        "200":
+          description: Annotated model rows.
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+
+  /api/playground/runs:
+    get:
+      tags:
+        - Playground
+      summary: List stored Playground run metadata
+      description: Management-only. Owner-scoped rows from the dedicated key_value namespace.
+      x-internal: true
+      responses:
+        "200":
+          description: Run metadata rows.
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+    post:
+      tags:
+        - Playground
+      summary: Create a Playground run record
+      description: Management-only. Stores run metadata only; no inference is executed here.
+      x-internal: true
+      responses:
+        "201":
+          description: Created run.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+    patch:
+      tags:
+        - Playground
+      summary: Rename or star a Playground run
+      description: Management-only. Accepts `{id, name?, starred?}`.
+      x-internal: true
+      responses:
+        "200":
+          description: Updated run.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          description: Run not found.
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+    delete:
+      tags:
+        - Playground
+      summary: Delete a Playground run
+      description: Management-only. Accepts `{id}` in the request body.
+      x-internal: true
+      responses:
+        "200":
+          description: Deletion result.
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+
+  /api/playground/videos/{taskId}:
+    get:
+      tags:
+        - Playground
+      summary: Poll a Playground video task
+      description: >-
+        Management-only. Wraps `handleVideoTaskGet` and the existing fal job GET
+        handler; polls never re-charge the generation.
+      x-internal: true
+      parameters:
+        - name: taskId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Video task object.
+        "404":
+          description: Task not found.
+        "401":
+          $ref: "#/components/responses/ManagementAuthenticationRequired"
+
   # --- Generated route coverage (docs audit 2026-08-31) -----------------------
   # Minimal entries for every implemented route not documented above. Methods
   # are parsed from each route.ts's exports; summaries are path-derived.

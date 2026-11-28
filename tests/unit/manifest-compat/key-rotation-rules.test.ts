@@ -422,10 +422,12 @@ test("no-config and no-match paths leave the attempt ledger snapshot null", () =
 });
 
 // ---------------------------------------------------------------------------
-// A1: request-level recovery category from the rotation publisher
+// A1: request-level recovery is success-only — key selection never publishes
+// it. A rotated key may still fail, so `rotation` is derived only from a 2xx
+// call-log row's per-attempt snapshot (see recovery-precedence.test.ts).
 // ---------------------------------------------------------------------------
 
-test("A1: an ordered-rule selection publishes recovery=rotation for the request", () => {
+test("A1: an ordered-rule selection never publishes a request-level recovery note", () => {
   writeConfig({ keyRotationRules: { default: ["primary", "extra_0"] } });
   const id = "manifest-recovery-rotation-hook";
   const context = { provider: "openai", model: "gpt-4o" };
@@ -437,7 +439,7 @@ test("A1: an ordered-rule selection publishes recovery=rotation for the request"
     });
     return getManifestRecovery();
   });
-  assert.equal(seen, "rotation");
+  assert.equal(seen, undefined, "selection alone does not prove a successful rotation");
   assert.equal(getManifestRecovery(), undefined, "outside the request there is no slot");
   removeConnectionHealth(id);
 });
@@ -472,7 +474,7 @@ test("A1: upstream sticky/fallback path and config-off never publish recovery", 
   }
 });
 
-test("A1: a rotation note cannot downgrade an already-higher recovery note", () => {
+test("A1: key selection never downgrades an already-higher recovery note", () => {
   writeConfig({ keyRotationRules: { default: ["primary", "extra_0"] } });
   const id = "manifest-recovery-precedence-hook";
   const seen = runWithManifestRecovery(() => {
@@ -483,6 +485,6 @@ test("A1: a rotation note cannot downgrade an already-higher recovery note", () 
     });
     return getManifestRecovery();
   });
-  assert.equal(seen, "autofix");
+  assert.equal(seen, "autofix", "an ordered selection leaves an existing note untouched");
   removeConnectionHealth(id);
 });

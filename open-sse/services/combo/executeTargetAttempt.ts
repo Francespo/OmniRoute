@@ -45,6 +45,7 @@ import { scopeHandoffSessionId } from "./handoffSessionScope.ts";
 import { resolveModelLockoutSettings } from "../../../src/lib/resilience/modelLockoutSettings";
 import { fetchCodexQuota } from "../codexQuotaFetcher.ts";
 import { emit } from "../../../src/lib/events/eventBus";
+import { noteManifestRecovery } from "../../../src/lib/manifestCompat/recovery/recoveryContext";
 import { notifyWebhookEvent } from "../../../src/lib/webhookDispatcher";
 import { getSessionConnection } from "../sessionManager.ts";
 import { recordSuccessfulComboStickyBinding } from "./sessionStickiness.ts";
@@ -807,6 +808,14 @@ export async function executeTargetAttempt(
           log: deps.log,
           tag: "COMBO",
         });
+      }
+
+      // A1: success-confirmed cross-model fallback publishes the request-level
+      // Manifest recovery category. Guard out alias-only first dispatch
+      // (index 0) and same-model retries / family-sibling rewrites that land on
+      // the original model — neither is a different-model fallback.
+      if (i > 0 && modelStr !== state.orderedTargets[0].modelStr) {
+        noteManifestRecovery("fallback");
       }
 
       return { ok: true, response: result };

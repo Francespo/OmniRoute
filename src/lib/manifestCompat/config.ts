@@ -13,7 +13,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { resolveDataDir } from "@/lib/dataPaths";
-import type { ManifestCompatConfig } from "./types";
+import {
+  hasManifestCatalogConfig,
+  loadManifestCatalogConfig,
+  normalizeModelCatalogConfig,
+} from "@/lib/db/manifestCatalogConfig";
+import type { ManifestCompatConfig, ModelCatalogConfig } from "./types";
 
 const EMPTY: ManifestCompatConfig = {};
 
@@ -54,4 +59,39 @@ export function clearManifestCompatConfigCache(): void {
 /** True when no compatibility feature is configured. */
 export function hasManifestCompatConfig(): boolean {
   return Object.keys(loadManifestCompatConfig()).length > 0;
+}
+
+const OWNER_PATTERN = /^[A-Za-z0-9_.:-]{1,128}$/;
+
+/**
+ * Optional owner scope for the curated selection, supplied as `x-manifest-owner`
+ * (header) or `?owner=` (query). An absent/invalid value means the global row.
+ * The value is a storage key, never a credential or a selector of another
+ * tenant's data: callers already pass the management/catalog auth gates.
+ */
+export function resolveCatalogOwner(request?: Request | null): string | null {
+  if (!request) return null;
+  const header = request.headers.get("x-manifest-owner")?.trim() ?? "";
+  if (OWNER_PATTERN.test(header)) return header;
+  try {
+    const query = new URL(request.url).searchParams.get("owner")?.trim() ?? "";
+    return OWNER_PATTERN.test(query) ? query : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the A5 curated selection: a stored (management-API) row wins; when no
+ * row exists the optional `modelCatalog` section of the JSON config is used.
+ * `stored` tells the variant filter whether to inject ids instead of falling
+ * back to the static `catalogVariants` rules.
+ */
+export function resolveModelCatalogSelection(
+  owner?: string | null
+): { config: ModelCatalogConfig; stored: boolean } {
+  if (hasManifestCatalogConfig(owner)) {
+    return { config: loadManifestCatalogConfig(owner), stored: true };
+  }
+  return { config: normalizeModelCatalogConfig(loadManifestCompatConfig().modelCatalog), stored: false };
 }

@@ -16,6 +16,7 @@ import {
 import { appendClaudeEffortVariants } from "@omniroute/open-sse/utils/claudeEffortVariants";
 import { appendSyncedEffortVariants } from "@omniroute/open-sse/utils/syncedEffortVariants";
 import { overlaySyntheticTierMetadata } from "@/lib/manifestCompat/modelMetadata/overlay";
+import { overlayLiveProviderMetadata } from "@/lib/manifestCompat/modelMetadata/propsOverlay";
 import {
   appendCcDiscoveryAliases,
   CC_DISCOVERY_PREFIX,
@@ -558,6 +559,10 @@ export async function finalizeCatalogResponse(
   // page is cut, so paged and unpaged responses carry the same overlay. With no
   // Manifest compat config this returns `orderedModels` untouched (hard-rule no-op).
   const overlaidModels = overlaySyntheticTierMetadata(orderedModels);
+  // A12: opt-in live `/props` metadata overlay, applied to the assembled rows
+  // before the page is cut so paged and unpaged responses agree. Map-only; with
+  // no `liveProviderMetadata` config it returns the same array identity.
+  const liveOverlaidModels = await overlayLiveProviderMetadata(overlaidModels);
   // Codex CLI compatibility: its model-catalog refresh (codex_models_manager) does
   // GET /v1/models?client_version=<v> and decodes a JSON object with a TOP-LEVEL
   // `models` array, so the OpenAI-standard `{object,data}` shape makes it fail with
@@ -575,7 +580,7 @@ export async function finalizeCatalogResponse(
   // A launch session whose view has `serve.shape: "codex"` gets this envelope without any
   // codex header; an openai-shape view never gains it from the view.
   const page = parseCatalogPage(request);
-  const paged = applyCatalogPage(overlaidModels, page);
+  const paged = applyCatalogPage(liveOverlaidModels, page);
   const responseBody: Record<string, unknown> = {
     object: "list",
     data: paged.models,

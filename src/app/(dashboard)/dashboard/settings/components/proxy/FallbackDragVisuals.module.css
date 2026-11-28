@@ -1,0 +1,95 @@
+/* Drag/touch affordances for FallbackChainsEditor — visuals only, no layout change. */
+
+.row {
+  position: relative;
+  /* Horizontal swipe starts a drag; vertical gestures still scroll the page. */
+  touch-action: pan-y;
+}
+
+.chip {
+  cursor: grab;
+  user-select: none;
+}
+
+.chip:active {
+  cursor: grabbing;
+}
+
+.row--dragging {
+  opacity: 0.45;
+  outline: 1px dashed var(--color-primary);
+  outline-offset: 2px;
+}
+
+.row--swapping {
+  opacity: 0.75;
+  animation: oi-fallback-pulse 900ms ease-in-out infinite;
+}
+
+.dropSlot {
+  height: 0;
+  border-top: 2px solid transparent;
+  transition: border-color 120ms ease, height 120ms ease;
+}
+
+.dropSlot--active {
+  height: 2px;
+  border-top-color: var(--color-primary);
+}
+
+/* Horizontal provider chips use a vertical insertion line. */
+.dropSlotInline {
+  width: 0;
+  align-self: stretch;
+  border-left: 2px solid transparent;
+  transition: border-color 120ms ease, width 120ms ease;
+}
+
+.dropSlotInline--active {
+  width: 2px;
+  border-left-color: var(--color-primary);
+}
+
+.chipTarget {
+  border-color: var(--color-border);
+}
+
+.chipTarget--active {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 2px var(--color-primary);
+}
+
+.dragGhost {
+  position: fixed;
+  z-index: 80;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  max-width: 16rem;
+  padding: 0.25rem 0.5rem;
+  border: 1px solid var(--color-border);
+  border-radius: 9999px;
+  background: var(--color-surface);
+  color: var(--color-text-main);
+  font-size: 0.75rem;
+  transform: translate(-50%, -115%);
+}
+
+.dragGhostLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@keyframes oi-fallback-pulse {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .row--swapping {
+    animation: none;
+  }
+}
