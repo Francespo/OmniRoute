@@ -757,6 +757,19 @@ const nextConfig = {
         source: "/codex/:path*",
         destination: "/api/v1/responses",
       },
+      // Manifest staging compatibility: catalog-scoped model lists and video aliases.
+      {
+        source: "/catalog/:variant/v1/models",
+        destination: "/api/v1/models?manifest_variant=:variant",
+      },
+      {
+        source: "/v1/videos",
+        destination: "/api/v1/videos/generations",
+      },
+      {
+        source: "/v1/videos/:id",
+        destination: "/api/v1/fal/jobs/:id",
+      },
       {
         source: "/v1/:path*",
         destination: "/api/v1/:path*",

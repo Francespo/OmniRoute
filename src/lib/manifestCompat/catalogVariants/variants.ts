@@ -1,0 +1,151 @@
+/**
+ * Scoped catalog variants for the Manifest compatibility layer.
+ *
+ * A caller asks for a variant with `?manifest_variant=<name>`. The full catalog
+ * is still built by the normal `/v1/models` loader (auth, per-key filtering and
+ * caching unchanged); this module only narrows the resulting rows. Operators
+ * opt in per variant through `catalogVariants` in the compatibility config —
+ * with no config every variant is a no-op.
+ */
+
+import {
+  CATALOG_DISCOVERY_PARAMS,
+  filterCatalogModels,
+  hasCatalogDiscoveryParams,
+  parseCatalogDiscoveryQuery,
+  type CatalogDiscoveryFilters,
+} from "@/app/api/v1/models/catalogFilters";
+import {
+  applyCatalogPage,
+  catalogJsonResponse,
+  parseCatalogPage,
+} from "@/app/api/v1/models/catalogPagination";
+import { loadManifestCompatConfig } from "@/lib/manifestCompat/config";
+import type { CatalogVariantConfig, ManifestCompatConfig } from "@/lib/manifestCompat/types";
+
+import { buildErrorBody } from "@omniroute/open-sse/utils/error";
+
+const VARIANT_PARAM = "manifest_variant";
+const VARIANT_PATTERN = /^[a-z0-9-]{1,64}$/;
+
+/** Headers derived from the body we are replacing; they must not be copied over. */
+const RECOMPUTED_HEADERS = new Set(["content-length", "content-type", "content-encoding", "etag"]);
+
+/** Headers describing the caller's request framing, not its identity/auth. */
+const REQUEST_FRAMING_HEADERS = ["content-length", "content-type", "transfer-encoding"];
+
+/**
+ * Mirrors `isCodexModelCatalogClient` in src/app/api/v1/models/catalogRequest.ts
+ * (the rule applied by catalogResponse.ts when it adds `models: []`). Kept local
+ * so this pure module does not import the auth/DB graph behind that helper.
+ */
+function isCodexModelCatalogClient(request: Request): boolean {
+  const headers = request.headers;
+  const originator = headers.get("originator")?.toLowerCase() ?? "";
+  if (originator.startsWith("codex")) return true;
+  const userAgent = headers.get("user-agent")?.toLowerCase() ?? "";
+  return userAgent.startsWith("codex");
+}
+
+export function parseManifestVariant(searchParams: URLSearchParams): string | null {
+  const raw = searchParams.get(VARIANT_PARAM);
+  if (raw == null) return null;
+  const value = raw.trim();
+  return VARIANT_PATTERN.test(value) ? value : null;
+}
+
+/**
+ * Narrow catalog rows for a configured variant. `include` is a whitelist of
+ * model ids (empty means every id), `exclude` always wins. Unknown variants
+ * return the input untouched; rows are never added, only removed.
+ */
+export function filterCatalogByVariant(
+  rows: Array<Record<string, unknown>>,
+  variant: string,
+  config: ManifestCompatConfig = loadManifestCompatConfig()
+): Array<Record<string, unknown>> {
+  const variants = config?.catalogVariants;
+  if (!variants || typeof variants !== "object") return rows;
+  const rule: CatalogVariantConfig | undefined = variants[variant];
+  if (!rule || typeof rule !== "object") return rows;
+
+  const include = Array.isArray(rule.include) ? new Set(rule.include) : null;
+  const exclude = Array.isArray(rule.exclude) ? new Set(rule.exclude) : null;
+  if ((!include || include.size === 0) && (!exclude || exclude.size === 0)) return rows;
+
+  return rows.filter((row) => {
+    const id = row && typeof row.id === "string" ? row.id : null;
+    if (id !== null && exclude?.has(id)) return false;
+    if (include && include.size > 0 && (id === null || !include.has(id))) return false;
+    return true;
+  });
+}
+
+/** Load the catalog without the variant/paging params, keeping the caller's headers. */
+function buildVariantCatalogRequest(request: Request): Request {
+  const url = new URL(request.url);
+  for (const name of [VARIANT_PARAM, "limit", "after", ...CATALOG_DISCOVERY_PARAMS]) {
+    url.searchParams.delete(name);
+  }
+  const headers = new Headers(request.headers);
+  for (const name of REQUEST_FRAMING_HEADERS) headers.delete(name);
+  return new Request(url.toString(), { method: "GET", headers });
+}
+
+function nonRecomputedHeaders(response: Response): Record<string, string> {
+  const headers: Record<string, string> = {};
+  response.headers.forEach((value, key) => {
+    if (!RECOMPUTED_HEADERS.has(key.toLowerCase())) headers[key] = value;
+  });
+  return headers;
+}
+
+/**
+ * GET /v1/models with `?manifest_variant=…`: load the unpaged catalog through
+ * the normal loader, apply the variant filter, then re-apply the caller's paging.
+ * Returns null (no side effects) when the request has no usable variant, so the
+ * normal route behaviour is untouched for every other caller.
+ */
+export async function getVariantCatalogResponse(
+  request: Request,
+  loadCatalog: (r: Request) => Promise<Response>
+): Promise<Response | null> {
+  const searchParams = new URL(request.url).searchParams;
+  const variant = parseManifestVariant(searchParams);
+  if (!variant) return null;
+
+  // Validate discovery params before loading the catalog, exactly like the
+  // normal filtered route: a bad value is a 400 for both paths.
+  let discovery: CatalogDiscoveryFilters | null = null;
+  if (hasCatalogDiscoveryParams(searchParams)) {
+    const parsed = parseCatalogDiscoveryQuery(searchParams);
+    if (parsed.ok === false) {
+      return Response.json(buildErrorBody(400, parsed.message), { status: 400 });
+    }
+    discovery = parsed.value;
+  }
+
+  const response = await loadCatalog(buildVariantCatalogRequest(request));
+  if (response.status !== 200) return response;
+
+  const body = (await response.json()) as { data?: unknown } & Record<string, unknown>;
+  const rows = Array.isArray(body?.data) ? (body.data as Array<Record<string, unknown>>) : [];
+  // Variant scope first, then the same discovery predicates the normal filtered
+  // route uses. Each stage can only remove rows.
+  let narrowed = filterCatalogByVariant(rows, variant);
+  if (discovery) narrowed = filterCatalogModels(narrowed, discovery);
+
+  const page = parseCatalogPage(request);
+  const paged = applyCatalogPage(narrowed, page);
+
+  const filtered: Record<string, unknown> = { object: "list", data: paged.models };
+  if (page.limit != null || page.after) {
+    filtered.has_more = paged.hasMore;
+    if (paged.lastId) filtered.last_id = paged.lastId;
+  }
+  // Same Codex CLI envelope rule as catalogResponse.ts: its catalog refresh
+  // requires a top-level `models` array; keep it empty so codex retains its
+  // built-in per-model agent instructions.
+  if (isCodexModelCatalogClient(request)) filtered.models = [];
+  return catalogJsonResponse(filtered, nonRecomputedHeaders(response));
+}

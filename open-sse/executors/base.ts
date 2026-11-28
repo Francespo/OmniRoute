@@ -470,8 +470,8 @@ export class BaseExecutor {
    * blocks private + metadata while the default `block-metadata` mode blocks the
    * cloud-metadata IMDS pivot. Throws on a blocked URL.
    */
-  protected assertOutboundUrlAllowed(url: string): void {
-    assertDispatchUrlAllowed(this.provider, url);
+  protected assertOutboundUrlAllowed(url: string, model?: string): void {
+    assertDispatchUrlAllowed(this.provider, url, model);
   }
 
   /**
@@ -496,7 +496,10 @@ export class BaseExecutor {
    * Resolve the effective API key via extra-keys round-robin rotation.
    * Mutates `credentials.providerSpecificData.selectedKeyId` on rotation.
    */
-  protected resolveEffectiveKey(credentials: ProviderCredentials): string | undefined {
+  protected resolveEffectiveKey(
+    credentials: ProviderCredentials,
+    model?: string
+  ): string | undefined {
     const extraKeys =
       (credentials.providerSpecificData?.extraApiKeys as string[] | undefined) ?? [];
     const selectedKeyId = (credentials.providerSpecificData as Record<string, unknown> | undefined)
@@ -510,7 +513,8 @@ export class BaseExecutor {
         credentials.connectionId,
         credentials.apiKey || "",
         validExtras,
-        selectedKeyId ?? null
+        selectedKeyId ?? null,
+        { provider: this.provider, model }
       );
       effectiveKey = resolved?.key ?? credentials.apiKey;
       if (resolved && credentials.providerSpecificData) {
@@ -528,7 +532,8 @@ export class BaseExecutor {
    */
   protected buildHeadersPreamble(
     credentials: ProviderCredentials,
-    stream: boolean
+    stream: boolean,
+    model?: string
   ): { headers: Record<string, string>; effectiveKey: string | undefined } {
     const alternate = this.resolveAlternate(credentials);
     const headers: Record<string, string> = {
@@ -548,7 +553,7 @@ export class BaseExecutor {
       }
     }
 
-    const effectiveKey = this.resolveEffectiveKey(credentials);
+    const effectiveKey = this.resolveEffectiveKey(credentials, model);
     void stream;
     return { headers, effectiveKey };
   }
@@ -562,9 +567,8 @@ export class BaseExecutor {
     body?: unknown
   ): Record<string, string> {
     void clientHeaders;
-    void model;
     void health;
-    const { headers, effectiveKey } = this.buildHeadersPreamble(credentials, stream);
+    const { headers, effectiveKey } = this.buildHeadersPreamble(credentials, stream, model);
 
     if (credentials.accessToken) {
       headers["Authorization"] = `Bearer ${credentials.accessToken}`;
@@ -1028,7 +1032,7 @@ export class BaseExecutor {
         const fetchWithStartTimeout = async (requestUrl: string, requestOptions: RequestInit) => {
           // GHSA-4f49: guard here (not only next to the first buildUrl) so retries
           // and fallback URLs are validated too, before any bytes leave the host.
-          this.assertOutboundUrlAllowed(requestUrl);
+          this.assertOutboundUrlAllowed(requestUrl, model);
           const timeoutController = fetchStartTimeoutMs > 0 ? new AbortController() : null;
           let timeoutId: ReturnType<typeof setTimeout> | null = null;
           if (timeoutController) {

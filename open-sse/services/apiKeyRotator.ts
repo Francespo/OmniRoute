@@ -15,6 +15,15 @@
  * Health status is persisted in providerSpecificData.apiKeyHealth.
  */
 
+import { loadManifestCompatConfig } from "@/lib/manifestCompat/config";
+import {
+  createRotationState,
+  keyRotationStateKey,
+  resolveKeyOrder,
+  selectManifestKeyId,
+  type RotationState,
+} from "@/lib/manifestCompat/keyRotationRules/selector";
+
 // In-memory round-robin index per connection
 const _keyIndexes = new Map<string, number>();
 
@@ -24,6 +33,35 @@ const _connectionExtraKeys = new Map<string, boolean>();
 // Eviction limits to prevent unbounded memory growth under heavy load
 const MAX_KEY_HEALTH_ENTRIES = 500;
 const MAX_CONNECTION_EXTRA_KEYS = 500;
+
+// A1: short-lived rotation state for Manifest ordered rules, scoped per
+// connection + (provider, model). Bounded and TTL'd so it cannot leak across
+// requests indefinitely or grow without limit.
+interface ManifestRotationEntry {
+  state: RotationState;
+  expiresAt: number;
+}
+const _manifestRotationStates = new Map<string, ManifestRotationEntry>();
+const MANIFEST_ROTATION_STATE_TTL_MS = 60_000;
+const MAX_MANIFEST_ROTATION_STATES = 500;
+
+function getManifestRotationState(
+  connectionId: string,
+  provider: string,
+  model: string
+): RotationState {
+  const key = `${connectionId}\u0000${keyRotationStateKey(provider, model)}`;
+  const now = Date.now();
+  const entry = _manifestRotationStates.get(key);
+  if (entry && entry.expiresAt > now) return entry.state;
+  if (!entry && _manifestRotationStates.size >= MAX_MANIFEST_ROTATION_STATES) {
+    const oldest = _manifestRotationStates.keys().next().value;
+    if (oldest !== undefined) _manifestRotationStates.delete(oldest);
+  }
+  const state = createRotationState();
+  _manifestRotationStates.set(key, { state, expiresAt: now + MANIFEST_ROTATION_STATE_TTL_MS });
+  return state;
+}
 
 /**
  * Record whether a connection has extra API keys.
@@ -112,6 +150,17 @@ function isCooling(connectionId: string, keyId: string, provided?: KeyHealth | u
   if (!until) return false;
   const untilMs = Date.parse(until);
   return Number.isFinite(untilMs) && untilMs > Date.now();
+}
+
+/**
+ * A1: pure eligibility gate for an ordered Manifest key id. Applies the same
+ * `status !== "invalid"` / not-in-429-cooldown check as the upstream
+ * getValidApiKey path, but never creates or mutates a health record — a key
+ * with no health entry is eligible.
+ */
+export function isManifestKeyIdEligible(connectionId: string, keyId: string): boolean {
+  const health = _keyHealth.get(`${connectionId}:${keyId}`);
+  return (health?.status ?? "active") !== "invalid" && !isCooling(connectionId, keyId);
 }
 
 /**
@@ -483,8 +532,35 @@ export function resolveKeyForRequest(
   connectionId: string,
   primaryKey: string,
   extraKeys: string[],
-  selectedKeyId: string | null
+  selectedKeyId: string | null,
+  context?: { provider?: string; model?: string }
 ): { key: string; keyId: string } | null {
+  // A1: an ordered Manifest rule overrides the sticky choice. Without a
+  // matching rule (including a missing/empty config) this block is inert and
+  // the upstream path below is byte-identical to the original function.
+  if (context) {
+    const rules = loadManifestCompatConfig().keyRotationRules;
+    if (resolveKeyOrder(rules, context.provider, context.model).length > 0) {
+      const selected = selectManifestKeyId({
+        provider: context.provider,
+        model: context.model,
+        primaryKey,
+        extraKeys,
+        state: getManifestRotationState(
+          connectionId,
+          context.provider ?? "",
+          context.model ?? ""
+        ),
+        rules,
+        // Money correctness: an ordered key that is invalid or in 429 cooldown
+        // must be skipped. If none remain eligible, selectManifestKeyId returns
+        // null and we fall through to the upstream path below.
+        isKeyEligible: (keyId) => isManifestKeyIdEligible(connectionId, keyId),
+      });
+      if (selected) return selected;
+    }
+  }
+
   // A sticky key that is invalid or in 429 cooldown falls through to rotation.
   if (
     selectedKeyId &&

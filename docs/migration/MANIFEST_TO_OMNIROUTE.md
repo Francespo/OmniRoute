@@ -1,0 +1,135 @@
+---
+title: "Migrating Manifest staging to self-hosted OmniRoute"
+version: 3.8.55
+lastUpdated: 2026-11-28
+---
+
+# Migrating Manifest staging to self-hosted OmniRoute
+
+This fork (`Francespo/OmniRoute`) exists so the customized Manifest gateway deployed at
+`origin/staging` can be replaced by a self-hosted OmniRoute without losing caller-visible
+functionality.
+
+**Sources of truth**
+
+- Manifest side: `Francespo/manifest` `origin/staging` = `9445e0a2c`; upstream merge base
+  `mnfst/llm-gateway@8f6330ee8`. Everything below is fork-only relative to that base.
+- OmniRoute side: `cheaper-inference/OmniRoute` `release/v3.8.55` (MIT), plus this fork's
+  `feat/manifest-staging-compat` branch.
+- Manifest contract for statuses/ordering/recovery: `docs/glossary.md` in the Manifest repo.
+
+Statuses in the matrix: **native** = already implemented upstream (validate + map only);
+**partial** = upstream has the engine but the Manifest caller contract differs; **gap** =
+implemented in this fork; **out of scope** = deliberately not ported, with rationale.
+
+## Terminology and endpoint mapping
+
+| Manifest | OmniRoute | Notes |
+| --- | --- | --- |
+| Tenant | account / database tenant | OmniRoute is local-first; one install can still serve multiple API keys. |
+| Agent / Harness | client / harness integration | Dashboard label differs; wire format is the same. |
+| Manifest Request | call log (`src/lib/usageDb.ts`) | Attempt-level accounting lives in media/usage modules. |
+| Provider Attempt | provider attempt / dispatch log | Recovery attribution is the one gap (A1). |
+| Routing rule (tier/fallback) | combo + routing strategy | `open-sse/services/combo.ts`, `docs/routing/AUTO-COMBO.md`. |
+| `GET /v1/models` | `GET /v1/models` | OmniRoute adds its own catalog filters; see A5/A6. |
+| `POST /v1/images/generations` | `src/app/api/v1/images/generations/route.ts` | Native. |
+| `POST /v1/videos`, `GET /v1/videos/{id}` | `src/app/api/v1/videos/generations/route.ts` | Alias needed; see A2. |
+| `POST /v1/audio/{transcriptions,translations}` | same paths | Native; async polling differs; see A3. |
+| `/zen/v1/systemone`, `/v1/systemone` | `src/app/api/v1/systemone/route.ts` | Native; map model ids. |
+| `/api/v1/providers/...` management API | `/api/v1/providers/...` | Same prefix; payload shapes differ. |
+
+## Feature matrix
+
+### A — live on Manifest staging
+
+| ID | Manifest behavior | OmniRoute status | Port / verification |
+| --- | --- | --- | --- |
+| A1 | Ordered per-model/provider API-key rotation rules, retry same model with next unused key, "Recovered by key rotation" accounting, healer `rotate_key` | **gap** | New `src/lib/manifestCompat/keyRotationRules/` (pure selector + rule store + agent cache). One bounded optional hook in key resolution (`open-sse/services/apiKeyRotator.ts::resolveKeyForRequest`, called from `open-sse/executors/base.ts`) with a 60s per-connection rotation state; `getValidApiKey` internals are unchanged. Recovery accounting and the Autofix > rotation > fallback precedence rule remain to be wired into the usage ledger. |
+| A2 | Image + video generation (`/v1/images/generations`, `/v1/videos`, async video polling), Agnes + fal.ai, per-image/per-second cost, `auto-*` media tiers | **partial (ported)** | Native routes/handlers/fal accounting; `next.config.mjs` now aliases `/v1/videos` → generations and `/v1/videos/{id}` → fal jobs. Async task polling and provider-specific cost parity still need replay validation. |
+| A3 | OpenAI-compatible `/v1/audio/transcriptions` and `/translations` (Groq Whisper), `X-Manifest-Async` polling, `json|text|srt|verbose_json|vtt`, per-minute cost with 10 s floor | **partial** | Routes + `open-sse/config/audioRegistry.ts` + `normalizeMediaUsage` exist. Map formats and add async polling contract if a live client needs it. |
+| A4 | Command Code CLI dialect (`/alpha/generate`, NDJSON → OpenAI SSE), `user_…` subscription whoami, plan selector, vendor capabilities | **partial** | `open-sse/executors/commandCode.ts` exists; validate wire shape with recorded requests; port only missing whoami/capability metadata. |
+| A5 | Base-URL scoped catalogs (`/catalog/synthetic/v1`, `...-pool`, `...-providers`), curated pool config, twice-daily refresh | **ported (partial)** | `catalogVariants` filter + rewrite route `/catalog/:variant/v1/models`; config-driven include/exclude with auth/key filtering unchanged. Curated-pool editing UI and refresh cron are not ported. |
+| A6 | Honest synthetic-tier metadata: abstention for unknown chain members, `capabilities_coverage`, conservative tie-break, `?output`, `?classifiers`, `GET /v1/models/{id}`, live custom-provider probe | **ported (partial)** | `modelMetadata/overlay.ts` applies the glossary contract at the `catalogResponse.ts` tail: mode aggregation (context ties smaller, output ties larger), abstention + `unresolved_chain_members`, nested and top-level fields, media tiers omit limits. `?output`/`?classifiers` and live custom-provider probing are upstream catalog features, not reimplemented. |
+| A7 | Per-model US egress policies (OpenCode Go/Zen), health check, fail-closed | **ported (partial)** | `egressPolicy/policy.ts` resolver wired into `assertDispatchUrlAllowed`: a matching policy pins the URL prefix or refuses dispatch when no target is configured. Proxy-registry selection by `proxyId` and the health panel remain to be wired. |
+| A8 | OpenCode Zen identity pass-through, never fabricate an OpenCode caller | **partial** | `opencodeIdentity/policy.ts` pure caller-kind predicates are config-gated; set `OPENCODE_SYNTHESIZE_CLI_HEADERS=false` to forward the real caller. Free-tier pre-filtering is not yet wired into auto-combo candidates. |
+| A9 | System One classifier proxy + `?classifiers=true` model ids | **native** | `src/app/api/v1/systemone/route.ts`, `open-sse/handlers/systemOne.ts`; map ids (`jev-1.13`, `jev-1.13-free`). |
+| A10 | Playground image/video runs, synthetic tiers, per-column key label, history | **partial** | `src/lib/playground/imageGenerationStream.ts` exists; video-run support unverified. Port only if a live client uses the playground. |
+| A11 | Change a connection key in place (preserve labels, priority, usage) | **native** | `src/lib/db/providers/connectionUpdateSanitize.ts`; verify attempt attribution survives a key swap. |
+| A12 | Unsloth Studio (local/Tailscale), remote llama.cpp/PrismML, live `/props` probe | **partial** | Map to existing openai-compatible/self-hosted providers; config work, not code. |
+| A13 | Fallback chain limit 15, touch drag-and-drop, mobile dashboard | **out of scope** | Cosmetic/UI-only; OmniRoute combos have their own depth limit and dashboard. Revisit only if a client depends on the 15-step chain. |
+| A14 | Wire-compatibility fixes (tool schemas, streamed tool args, reasoning, multimodal parts) | **native** | Mature translation layer; validate by replay rather than refactor. |
+| A15 | Router scripts, worktree stacks, staging pipeline, healer service, dev skills | **out of scope** | Tied to this fork's hosts and deployment; replaced by OmniRoute CLI/Docker/VPS deployment. |
+
+### B — unmerged Manifest branches
+
+| ID | Feature | Decision |
+| --- | --- | --- |
+| B1 | Quota-freeze skip/resume for rotation keys | Out of scope unless a live client uses it; OmniRoute has connection cooldown + quota headroom. |
+| B2 | Pinned key label overrides rotation rule; `rotation` sentinel | Fold into A1 as its precedence rule. |
+| B3 | Per-model quota buckets for rate-limited models | Likely covered by `src/lib/quota/accountBuckets.ts` + per-model failure scoping; validate, do not port. |
+
+## What is actually implemented in this fork
+
+See the commit history of `feat/manifest-staging-compat` and the focused tests added with each
+change. Each gap implementation lives under `src/lib/manifestCompat/` so that rebasing onto a new
+OmniRoute release touches as few upstream files as possible. When no Manifest rule is configured,
+every hook is a no-op and behavior is byte-identical to upstream.
+
+## Compatibility config example
+
+Put this in `MANIFEST_COMPAT_CONFIG` (or `<DATA_DIR>/manifest-compat.json`). Every section is
+optional; omitting a section leaves the corresponding upstream behaviour untouched.
+
+```json
+{
+  "version": 1,
+  "keyRotationRules": {
+    "default": ["primary", "extra_0"],
+    "providers": { "opencode-zen": ["extra_1", "primary"] },
+    "models": { "anthropic/claude-sonnet-4-5": ["extra_0", "extra_1", "primary"] }
+  },
+  "catalogVariants": {
+    "synthetic": { "exclude": ["openrouter/*"] },
+    "synthetic-pool": { "include": ["auto-coding", "auto-fast"] },
+    "synthetic-providers": { "include": ["openai/*", "anthropic/*"] }
+  },
+  "syntheticTiers": {
+    "auto-coding": { "members": ["provider-a/model-1", "provider-b/model-2"] }
+  },
+  "opencodeIdentity": {
+    "forwardRealCaller": true,
+    "skipFreeTierForNonOpencode": true
+  },
+  "egressPolicies": [
+    {
+      "provider": "opencode-zen",
+      "model": "muse-spark-1.2",
+      "region": "US",
+      "baseUrl": "https://us-gateway.example.com/v1"
+    }
+  ]
+}
+```
+
+Manifest key **labels** become OmniRoute connection key ids (`primary`, `extra_0`, …) because
+OmniRoute stores extra keys on the connection rather than as labelled rows. For A8, also set
+`OPENCODE_SYNTHESIZE_CLI_HEADERS=false` so the real caller identity is forwarded instead of a
+synthesised one. A7 policies are fail-closed: a matching policy must supply a `baseUrl` that pins the
+dispatch URL. `proxyId`-only policies are currently rejected rather than silently
+allowed to go direct, because the proxy-registry lookup is not wired into this
+compatibility layer yet.
+
+## Operator migration checklist
+
+1. Deploy OmniRoute self-hosted (Docker or `npm i -g omniroute`) and import provider credentials.
+2. Recreate routing rules as combos; map harness base URL to `http://<host>:20128/v1`.
+3. For features marked **gap**, enable the corresponding Manifest compatibility config (see the
+   module READMEs under `src/lib/manifestCompat/`) before cutting traffic over.
+4. Replay a corpus of staging requests (including failures and headers) and compare shape/status.
+5. Reconcile the cost ledger for one billing period before decommissioning staging.
+
+## Known limitations
+
+- Parity is defined by the observable caller contract, not by internal structure.
+- A13 and A15 are intentionally not ported; B1/B3 are not ported.
+- Async video/audio polling semantics depend on a live client; verify before relying on them.

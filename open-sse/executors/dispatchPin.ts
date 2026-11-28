@@ -1,4 +1,5 @@
 import { isLocalProvider, isSelfHostedChatProvider } from "@/shared/constants/providers";
+import { assertManifestEgressAllowed } from "@/lib/manifestCompat/egressPolicy/enforce";
 import {
   parseAndValidateNonMetadataUrl,
   parseAndValidatePublicUrl,
@@ -19,18 +20,20 @@ import {
  * Local / self-hosted providers are exempt; `public-only` blocks private + metadata, the default
  * mode blocks the cloud-metadata IMDS pivot. Throws on a blocked URL.
  */
-export function assertDispatchUrlAllowed(provider: string, url: string): void {
+export function assertDispatchUrlAllowed(provider: string, url: string, model?: string): void {
   if (!url) return;
   if (isLocalProvider(provider) || isSelfHostedChatProvider(provider)) {
     // Exempt from public-host checks, never from the cloud-metadata block.
     parseAndValidateNonMetadataUrl(url);
+    assertManifestEgressAllowed(provider, url, model);
     return;
   }
   if (getProviderValidationGuard() === "public-only") {
     parseAndValidatePublicUrl(url);
-    return;
+  } else {
+    parseAndValidateNonMetadataUrl(url);
   }
-  parseAndValidateNonMetadataUrl(url);
+  assertManifestEgressAllowed(provider, url, model);
 }
 
 /**
