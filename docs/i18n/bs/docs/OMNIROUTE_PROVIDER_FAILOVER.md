@@ -21,3 +21,5 @@ Podrazumevana politika više provajdera dozvoljava do tri pokušaja provajdera, 
   - Id sa prefiksom (`provider/model`) se nikada ne preusmjerava na drugog provajdera.
 
 Stanja kola su `closed`, `open` i `half_open`. Hlađenje zakazuje ograničenu sondu; uspješna sonda zatvara krug, a neuspješna sonda ga ponovo otvara.
+
+Provajder greška se pokreće unutar gateway-a. Pogledajte [Kada je sama OmniRoute nedostupna](architecture/RESILIENCE_GUIDE.md#when-omniroute-itself-is-unreachable) za ponašanje klijenta tokom ispada mrežnog prolaza.

@@ -21,3 +21,5 @@ Sera ya mtoa huduma mtambuka huruhusu hadi majaribio matatu ya mtoa huduma, kuja
   - Kitambulisho chenye kiambishi awali (`provider/model`) hakirudishwi kwa mtoa huduma mwingine.
 
 Majimbo ya mzunguko ni `closed`, `open`, na `half_open`. Utulivu hupanga uchunguzi ulio na mipaka; uchunguzi uliofanikiwa hufunga mzunguko na uchunguzi ulioshindwa huifungua tena.
+
+Kushindwa kwa mtoaji huendesha ndani ya lango. Tazama [Wakati OmniRoute yenyewe haipatikani](architecture/RESILIENCE_GUIDE.md#when-omniroute-itself-is-unreachable) kwa tabia ya mteja wakati wa kukatika kwa lango.

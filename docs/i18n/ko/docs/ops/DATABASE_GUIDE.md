@@ -186,7 +186,7 @@ const providers = await listProviders();
 
 ## 마이그레이션
 
-OmniRoute** 버전이 지정된 멱등성 마이그레이션** `src/lib/db/migrations/` 에서 . 각 마이그레이션은 단일 SQL 파일입니다. 두 가지 명명 형식이 공존합니다. `_omniroute_migrations` 에 기록된 버전은 숫자 접두사입니다.
+OmniRoute 사용한다** 버전이 지정된 멱등성 마이그레이션** `src/lib/db/migrations/` 에서 . 각 마이그레이션은 단일 SQL 파일입니다. 두 가지 명명 형식이 공존합니다. `_omniroute_migrations` 에 기록된 버전은 숫자 접두사입니다.
 
 ### 마이그레이션 이름 지정
 
@@ -307,9 +307,9 @@ CREATE TABLE IF NOT EXISTS proxy_registry (
 1. **생성기를 사용하여 파일 만들기** : `npm run db:new-migration -- <description>` (예: `npm run db:new-migration -- add combo priority`). 현재 UTC 시간과 주석 헤더를 사용하여 `src/lib/db/migrations/<YYYYMMDDHHMMSS>_<description>.sql` 쓰고 해당 타임스탬프가 사용되면 1초 앞으로 이동하며 파일을 덮어쓰지 않습니다. 손으로 번호를 선택하지 마십시오.
 2. **안전한 DDL 사용하세요** : `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN`
 3. **신중하게 데이터 백필** : `UPDATE ... WHERE ...` 사용하여 기존 행 처리
-4. **순서와 이름을 확인하세요** : `npm run test:migrations:fresh` (빈 데이터베이스의 모든 마이그레이션) 및 `npm run check:migration-numbering`
+4. **순서와 이름을 확인하세요** : `npm run test:migrations:fresh` (빈 데이터베이스의 모든 마이그레이션) 및 `npm run check:migration-numbering`. 허스키 사전 커밋 후크는 커밋이 `src/lib/db/migrations/` 아래에 파일을 준비할 때 자체적으로 `check:migration-numbering` 실행하므로 직접 선택했거나 형식이 잘못된 이름(예: `242_x.sql`)은 CI 인쇄하는 동일한 메시지와 함께 로컬에서 커밋에 실패합니다. 후크는 이름, 중복 및 고정된 `001`–`241` 시리즈만 확인합니다. PR 기본(제거, 이름 변경 또는 순서가 잘못된 마이그레이션)과의 비교는 여전히 CI 에서 실행됩니다.
 5. **복사본 테스트** : 프로덕션 환경에서는 테스트되지 않은 마이그레이션을 실행하지 마세요.
-6. **코드에서 생성된 테이블에도 마이그레이션이 필요합니다.** : 모듈이 테이블을 느리게 생성하는 경우(`CREATE TABLE IF NOT EXISTS`, 자체 복구 경로로 유지됨) 마이그레이션에서는 동일한 DDL 사용하여 테이블을 생성해야 합니다. 그렇지 않으면 해당 코드 경로가 실행되었는지 여부에 따라 새로 설치와 업그레이드된 설치가 서로 다른 스키마로 종료됩니다. `tests/unit/db/lazy-table-migration-guard.test.ts` `src/` 및 `open-sse/` 스캔하고 마이그레이션(#20557) 없이 게으른 `CREATE` 에서 실패합니다. 예: `src/lib/db/migrations/20261118120853_compression_run_telemetry.sql`.
+6. **코드에서 생성된 테이블에도 마이그레이션이 필요합니다.** : 모듈이 테이블을 느리게 생성하는 경우(`CREATE TABLE IF NOT EXISTS`, 자가 치유 경로로 유지됨) 마이그레이션에서는 동일한 DDL 사용하여 테이블을 생성해야 합니다. 그렇지 않으면 해당 코드 경로가 실행되었는지 여부에 따라 새로 설치와 업그레이드된 설치가 서로 다른 스키마로 종료됩니다. `tests/unit/db/lazy-table-migration-guard.test.ts` `src/` 및 `open-sse/` 스캔하고 마이그레이션(#20557) 없이 게으른 `CREATE` 에서 실패합니다. 예: `src/lib/db/migrations/20261118120853_compression_run_telemetry.sql`.
 
 예:
 

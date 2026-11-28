@@ -4,12 +4,9 @@
 
 ---
 
-> **Son güncelleme:** 2026-08-28 — v3.8.51
-> Otomasyon için Claude Code becerilerinden yararlanan, sadeleştirilmiş sürüm akışı.
+> Otomasyon için Claude Code becerilerinden yararlanan kolaylaştırılmış sürüm akışı.
 >
-> **Sürümler arasında kuyruğu/dalı sorunsuz tutun:** bkz. [RELEASE_GREEN.md](./RELEASE_GREEN.md)
-> (`/green-prs` ailesi + `npm run check:release-green` + `/babysit` + gecelik çalışma). Bunu düzenli olarak
-> ve özellikle bu kontrol listesinden **önce** çalıştırmak, sürüm PR'ının sorunsuz başlamasını sağlar.
+> **Sürümler arasında queue/branch yeşil tutun:** bkz [RELEASE_GREEN.md](./RELEASE_GREEN.md) (`/green-prs` ailesi + `npm run check:release-green` + `/babysit` + her gece). Bunu periyodik olarak çalıştırmak — ve özellikle** önce** bu kontrol listesi — PR sürümünün yeşil renkte başlamasını sağlar.
 
 ## Kısaca
 
@@ -48,19 +45,21 @@ Npm-publish iş akışı artık doğrudan yayınlamıyor: paketlenmiş tarball'�
 **İş akışı yeşile döndükten sonra sahip akışı:**
 
 1. `npm stage list omniroute` — aşama kimliğini bulur (ayrıca iş akışı özetinde de yazdırılır).
-2. Aşamalı baytları doğrulayın (önerilen): `npm stage download <id>`, ardından indirilen tarball'ı geçici bir öneke yükleyin ve önyükleyin (`npm run check:pack-boot` aynı paketi → install → önyükleme kararını CI otomatikleştirir).
+2. Aşamalı baytları doğrulayın (önerilen): `npm stage download <id>`, ardından indirilen tarball'ı geçici bir öneke yükleyin ve önyükleyin (`npm run check:pack-boot` CI aynı paketi → install → önyükleme kararını otomatikleştirir).
 3. `npm stage approve <id>` — 2FA istemi IS yayınlama. `npm stage reject <id>` atar.
 4. Yayınlama sonrası net: yayınlama sonrası doğrulayıcı (v3.8.49 planının WS1.4'ü), genel kayıt defterinden yayınlanan sürümü temiz bir konteynere yükler ve önyükler.
 
 **Acil durum geri dönüşü:** `publish_mode=direct` ile `workflow_dispatch` eski `npm publish` anında geri yükler (yalnızca hazırlamanın kendisi hatalı davranıyorsa kullanın; nedenini kaydedin).
 
-**Tek seferlik sağlamlaştırma (sahibi, npmjs.com):** `omniroute` için Güvenilir Yayımcı'yı yalnızca aşama modunda yapılandırın; böylece sızdırılan uzun ömürlü bir belirteç, — CI yalnızca aşamalandırabileceği herhangi bir yerden doğrudan `npm publish` yapamayacaktır; yalnızca sahibinin 2FA sürümleri.
+**Tek seferlik sağlamlaştırma (sahibi, npmjs.com):** `omniroute` için Güvenilir Yayımcı'yı yalnızca aşama modunda yapılandırın; böylece sızdırılan uzun ömürlü bir belirteç, — CI yalnızca aşamalandırabileceği herhangi bir yerden doğrudan `npm publish` yapamaz; yalnızca sahibinin 2FA sürümleri.
 
 **Kırık eser oyun kitabı (değişmedi):** varsayılan refleks olarak `npm deprecate omniroute@<bad> "<reason> — use <fixed>"` (dakika, geri döndürülebilir); `npm unpublish` yalnızca 72h/no-dependents penceresinin içinde kullanın ve asla ilk hamle olarak kullanmayın. Docker: asla bir sürüm etiketini yeniden yazmayın — geri alma, `latest` son iyi özete yeniden işaret ediyor.
 
 **Docker Hub `latest` (her kararlı SemVer yayını için gereklidir):** `docker-publish` iş akışı etiketlemelidir** ikisi birden** `X.Y.Z` ve `should-promote-latest.sh` bunun en yüksek kararlı SemVer olduğunu kabul ettiğinde, `:latest` ile** aynı özet** . İşten sonra: Hub `latest` özeti yeni SemVer özetine eşittir ve `last_updated` taşınır. Sürüm notları yalnızca git'te bulunan düzeltmelerden bahsederken `:latest` eski bir yapıda bırakmayın. Hızlı başlangıçlar oluşturmak için `:latest` kullanın; GitOps `X.Y.Z` sabitlemeye devam etmelidir. [Docker sürüm kanallarına](../guides/DOCKER_GUIDE.md#release-channels) ve #10317 bakın.
 
-**Docker Hub organizasyon deposu (`cheaperinference/omniroute`):** Docker Hub, bir depoyu ad alanları arasında taşıyamaz; dolayısıyla `diegosouzapw/omniroute` çekme geçmişini ve her sürümü saklar ve `docker-publish` `mirror-org-dockerhub` işi, yayımlanan her sürümü (ve yükseltildiğinde `:latest` ) `ghcr.io/cheaper-inference/omniroute` kuruluş deposuna kopyalar. `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` sırlarına ihtiyacı var; onlar olmadan iş "Docker Hub org aynası atlandı" uyarısıyla yeşil kalır ve diğer kayıtlar normal şekilde yayınlanır. Yayımlanmış bir sürümü daha sonra orada yayınlamak için şunu çalıştırın:** Eylemler → Docker görüntüsünü Docker Hub org → Run iş akışına yansıtın** `version=X.Y.Z` ile (ve en yüksek kararlı sürüm için `promote_latest` ): mevcut görüntüleri kopyalar, yeniden oluşturma gerekmez.
+**Docker Hub organizasyon deposu (`cheaperinference/omniroute`):** Docker Hub, bir depoyu ad alanları arasında taşıyamaz, dolayısıyla `diegosouzapw/omniroute` çekme geçmişini ve her sürümü saklar ve `docker-publish` `mirror-org-dockerhub` işi, yayımlanan her sürümü (ve yükseltildiğinde `:latest` ) `ghcr.io/cheaper-inference/omniroute` kuruluş deposuna kopyalar. `DOCKERHUB_ORG_USERNAME` / `DOCKERHUB_ORG_TOKEN` sırlarına ihtiyacı var; onlar olmadan iş "Docker Hub org aynası atlandı" uyarısıyla yeşil kalır ve diğer kayıtlar normal şekilde yayınlanır. Yayımlanmış bir sürümü daha sonra orada yayınlamak için şunu çalıştırın:** Eylemler → Docker görüntüsünü Docker Hub org → Run iş akışına yansıtın** `version=X.Y.Z` ile (ve en yüksek kararlı sürüm için `promote_latest` ): mevcut görüntüleri kopyalar, yeniden oluşturma gerekmez. Bu havuzun Docker Hub'a genel bakışı elle ayarlanır: onu düzenleyen API, Organizasyon Erişim Belirteçlerini reddeder.
+
+Aynı iş akışı, 30.06.2027 tarihine kadar her sürümü eski GHCR paketi `ghcr.io/diegosouzapw/omniroute` kopyalar, böylece buna sabitlenmiş yüklemeler güncellenmeye devam eder; dizini " `ghcr.io/cheaper-inference/omniroute` taşındı" açıklamasını taşır. `GHCR_LEGACY_TOKEN` sırrına ( `write:packages` ile `diegosouzapw` klasik kişisel erişim belirteci) ihtiyacı vardır; o olmadan bu iş "Eski GHCR aynası atlandı" uyarısıyla atlanır.
 
 ## Hotfix Hızlı Hattı (`hotfix` etiketi)
 
@@ -151,7 +150,7 @@ Son değişiklikler: kapsamdan sonra `BREAKING CHANGE:` altbilgisini veya `!` ek
 ### Dokümantasyon
 
 - [ ] `npm run check:docs-sync` geçişleri (ön işleme göre otomatik çalıştırma)
-- [ ] `npm run check:docs-all` geçişleri (şemsiye: docs-sync + docs-counts + env-doc-sync + kullanımdan kaldırılmış sürümler + doc-links)
+- [ ] `npm run check:docs-all` geçer. Tavsiye niteliğindeki `check:deprecated-versions` açıkça OmniRoute (3.6.x ve öncesi) atfedilen sürümleri işaretler ve tarihleri göz ardı eder.
 - [ ] `npm run check:env-doc-sync` 0'dan çıkar — kodu ↔ `.env.example` ↔ `docs/reference/ENVIRONMENT.md` env sözleşmesi sağlam
 - [ ] `npm run check:doc-links` 0'dan çıkıyor — yeniden yapılanma sonrasında bozuk dahili işaretleme referansı yok
 - [ ] `docs/architecture/ARCHITECTURE.md` storage/runtime drift için incelendi
@@ -228,7 +227,7 @@ NOT `npm run build` ve ardından — dağıtımı için ayrı bir `npm run build
 ### Yapı Doğrulaması
 
 - [ ] `npm run build:release` başarılı olur ve `dist/BUILD_SHA` == `git rev-parse --short HEAD`
-- [ ] `npm run check:pack-artifact` clean — `app.__qa_backup`, `scripts/scratch`, `package-lock.json` veya diğer yerel kalıntı yok
+- [ ] `npm run check:pack-artifact` clean — `app.__qa_backup`, `scripts/scratch`, `package-lock.json` veya başka yerel kalıntı yok
 - [ ] `dist/server.js` derlemeden sonra var
 - [ ] İsteğe bağlı yerel paketlenmiş çalışma zamanı dumanı: `npm run dev:candidate -- build` sonra `npm run dev:candidate -- validate`, paketlenmiş tarball'ı yalıtılmış bir `DATA_DIR` üzerinde başlatır ve `/api/health` + `/v1/models` kontrol eder (bkz. [Katkı Altın Yolu](CONTRIBUTION_GOLDEN_PATH.md#local-candidate-loop) )
 
@@ -399,7 +398,7 @@ Geliştirme yükseltme taahhüdü git plumbing ile oluşturulmuştur (hiçbir ç
 gh workflow run preview-artifact.yml -f pr_number=<N>   # or add the `preview-artifact` label
 gh run download <run-id> --name preview-artifact-pr<N>-<sha7> --dir preview
 cd preview && sha256sum -c SHA256SUMS
-gh attestation verify omniroute-*.tgz --repo diegosouzapw/OmniRoute
+gh attestation verify omniroute-*.tgz --repo cheaper-inference/OmniRoute
 npm install -g ./omniroute-*.tgz                          # preview install
 ```
 
@@ -409,7 +408,7 @@ npm install -g ./omniroute-*.tgz                          # preview install
 
 1. GO [LTS_GO_NO_GO.md'ye](./LTS_GO_NO_GO.md) kaydedildi.
 2. `npm run release:dry-run-lts-cut -- --from v3.9.0` `RESULT: READY` yazdırır.
-3. `origin` dalları, kuru çalıştırma baskılarının — komutlarıyla, betiğin `origin` göndermeyi reddettiği komutlarla elle oluşturun. Gözden geçirilmiş bir geliştirme taahhüdünü yeniden kullanmak için, önce çatalınıza karşı 3.9.0 ipucundaki `--execute` provasını çalıştırın; her ikisini de yazdırır SHAs ve aynı taahhütler iletilebilir:
+3. Kuru çalıştırma baskıları — komutlarıyla, betiğin `origin` göndermeyi reddettiği komutlarla `origin` dalları elle oluşturun. Gözden geçirilmiş bir geliştirme taahhüdünü yeniden kullanmak için, önce çatalınıza karşı 3.9.0 ipucundaki `--execute` provasını çalıştırın; her ikisini de SHAs yazdırır ve aynı taahhütler iletilebilir:
 
    ```bash
    git push origin <stable-sha>:refs/heads/stable/v3 <develop-sha>:refs/heads/develop

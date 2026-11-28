@@ -18,6 +18,8 @@ Standardpolitikken på tværs af udbydere tillader op til tre udbyderforsøg, ge
   - Kun et mislykket svar fortsætter: intet fejler efter den første streamede byte.
   - Nødudskiftning af reservemodel gælder kun, efter at hver udbyder af den anmodede model har fejlet.
   - En anmodning fastgjort til en forbindelse (`x-omniroute-connection`) forbliver på den.
-  - Et præfikset id (`provider/model`) omdirigeres aldrig til en anden udbyder.
+  - Et præfiks-id (`provider/model`) omdirigeres aldrig til en anden udbyder.
 
 Kredsløbstilstande er `closed`, `open` og `half_open`. En nedkøling planlægger en afgrænset sonde; en vellykket sonde lukker kredsløbet, og en fejlbehæftet sonde genåbner det.
+
+Provider failover kører inde i gatewayen. Se [Når OmniRoute selv er utilgængelig](architecture/RESILIENCE_GUIDE.md#when-omniroute-itself-is-unreachable) for klientadfærd under en gateway-udfald.

@@ -247,33 +247,41 @@ Models: kr/claude-sonnet-4.5, kr/claude-haiku-4.5
 
 ---
 
-## 🎨 कॉम्बोज
+## 🎨 कॉम्बोस
 
-प्रत्येक कार्डवरील हँडल ड्रॅग करून तुम्ही थेट **डॅशबोर्ड → कॉम्बोज** मध्ये कॉम्बो कार्ड्सचा क्रम बदलू शकता. हा क्रम SQLite मध्ये संग्रहित केला जातो आणि पुन्हा लोड केल्यावर पूर्ववत केला जातो.
+तुम्ही कॉम्बो कार्ड थेट मध्ये पुन्हा ऑर्डर करू शकता** डॅशबोर्ड → कॉम्बोस** प्रत्येक कार्डावरील हँडल ड्रॅग करून. ऑर्डर SQLite मध्ये संग्रहित केली जाते आणि रीलोड केल्यावर पुनर्संचयित केली जाते.
 
-### उदाहरण 1: सबस्क्रिप्शनचा कमाल वापर → स्वस्त बॅकअप
+### प्रदाता, मॉडेल किंवा खाते शोधा
 
-```
-डॅशबोर्ड → कॉम्बोज → नवीन तयार करा
+कॉम्बो तयार करा किंवा संपादित करा मध्ये, चरण-दर-चरण प्रदाता, मॉडेल, खाते आणि कॉम्बो-संदर्भ निवडकांमध्ये स्थानिक शोध फील्ड समाविष्ट आहे. प्रदर्शित नाव, अभिज्ञापक, प्रदाता उपनाव किंवा मॉडेल स्त्रोताद्वारे शोधा, नंतर निकालावर क्लिक करा किंवा बाण की वापरा आणि एंटर करा. एकाधिक शोध संज्ञा सर्व जुळल्या पाहिजेत. शोध साफ करणे किंवा Escape दाबल्याने निवडलेले मूल्य अपरिवर्तित राहते.
 
-नाव: premium-coding
-मॉडेल्स:
-  1. cc/claude-opus-4-7 (प्राथमिक सबस्क्रिप्शन)
-  2. glm/glm-4.7 (स्वस्त बॅकअप, $0.6/1M)
-  3. minimax/MiniMax-M2.7 (सर्वात स्वस्त फॉलबॅक, $0.3/1M)
+शोधताना स्वयंचलित खाते निवड दृश्यमान राहते. त्याच्या पर्यायी खाते प्रतिबंध सूचीमध्ये स्वतंत्र फिल्टर आहे: दृश्यमान परिणामांबाहेरची निवडलेली खाती निवडलेली राहतात आणि गणनेत त्यांचा समावेश होतो. ईमेल गोपनीयता चालू असताना लपविलेले ईमेलचे तुकडे शोधण्यायोग्य नसतात. पायरी जोडा आणि कॉम्बो नेहमीप्रमाणे जतन करा; क्वेरी टाइप केल्याने काहीही जतन किंवा चाचणी होत नाही.
 
-CLI मध्ये वापरा: premium-coding
-```
+समान स्थानिक शोध कनेक्शन-चाचणी मॉडेल्स, कस्टम CLI डीफॉल्ट आणि उर्फ मॉडेल्स आणि सेव्ह-प्रॉक्सी निवडींसाठी उपलब्ध आहे. विद्यमान जतन, लागू आणि चाचणी क्रिया वेगळ्या राहतात.
 
-### उदाहरण 2: केवळ मोफत (शून्य खर्च)
+### उदाहरण 1: जास्तीत जास्त सदस्यता → स्वस्त बॅकअप
 
 ```
-नाव: free-combo
-मॉडेल्स:
-  1. if/kimi-k2.7-code (मोफत प्रवेश म्हणून सूचीबद्ध; प्रदात्याच्या मर्यादा लागू होऊ शकतात)
-  2. kr/qwen3-coder-next (Kiro मोफत फॉलबॅक)
+Dashboard → Combos → Create New
 
-खर्च: सध्या $0 म्हणून सूचीबद्ध; अटी आणि उपलब्धता बदलू शकतात
+Name: premium-coding
+Models:
+  1. cc/claude-opus-4-7 (Subscription primary)
+  2. glm/glm-4.7 (Cheap backup, $0.6/1M)
+  3. minimax/MiniMax-M2.7 (Cheapest fallback, $0.3/1M)
+
+Use in CLI: premium-coding
+```
+
+### उदाहरण २: केवळ विनामूल्य (शून्य किंमत)
+
+```
+Name: free-combo
+Models:
+  1. if/kimi-k2.7-code (listed free access; provider limits may apply)
+  2. kr/qwen3-coder-next (Kiro free fallback)
+
+Cost: currently listed as $0; terms and availability may change
 ```
 
 ---
@@ -433,7 +441,7 @@ omniroute autostart disable
 ### VPS उपयोजन
 
 ```bash
-git clone https://github.com/diegosouzapw/OmniRoute.git
+git clone https://github.com/cheaper-inference/OmniRoute.git
 cd OmniRoute && npm install && npm run build
 
 export JWT_SECRET="your-secure-secret-change-this"
@@ -500,7 +508,7 @@ CLI बायनरीसह होस्ट-इंटिग्रेटेड �
 
 ### शून्य Linux (xbps-src)
 
-व्हॉइड Linux वापरकर्ते `xbps-src` क्रॉस-कंपिलेशन फ्रेमवर्क वापरून OmniRoute मूळरित्या पॅकेज आणि स्थापित करू शकतात. हे आवश्यक `better-sqlite3` नेटिव्ह बाइंडिंगसह Node.js स्टँडअलोन बिल्ड स्वयंचलित करते.
+व्हॉइड Linux वापरकर्ते `xbps-src` क्रॉस-कंपिलेशन फ्रेमवर्क वापरून OmniRoute पॅकेज आणि स्थापित करू शकतात. हे आवश्यक `better-sqlite3` नेटिव्ह बाइंडिंगसह Node.js स्टँडअलोन बिल्ड स्वयंचलित करते.
 
 <details>
 <summary><b>xbps-src टेम्पलेट पहा</b></summary>
@@ -515,8 +523,8 @@ depends="openssl"
 short_desc="Universal AI gateway with smart routing for multiple LLM providers"
 maintainer="zenobit <zenobit@disroot.org>"
 license="MIT"
-homepage="https://github.com/diegosouzapw/OmniRoute"
-distfiles="https://github.com/diegosouzapw/OmniRoute/archive/refs/tags/v${version}.tar.gz"
+homepage="https://github.com/cheaper-inference/OmniRoute"
+distfiles="https://github.com/cheaper-inference/OmniRoute/archive/refs/tags/v${version}.tar.gz"
 checksum=009400afee90a9f32599d8fe734145cfd84098140b7287990183dde45ae2245b
 system_accounts="_omniroute"
 omniroute_homedir="/var/lib/omniroute"
@@ -736,7 +744,7 @@ prefix: "<prefix>" is a reserved provider prefix — choose a different prefix (
 
 या की कनेक्शनच्या `providerSpecificData` मध्ये जातात (उदाहरणार्थ `PUT /api/providers/{id}` द्वारे):
 
-- `toolNameMaxLength` (पूर्णांक, 1–1024) OpenAI चॅट-फॉर्मेट सुसंगत कनेक्शनसाठी — ज्यांचे गेटवे लांब साधनांची नावे नाकारतो. मोठी नावे लहान उपनाम म्हणून पाठवली जातात आणि प्रतिसादात पुनर्संचयित केली जातात. OpenAI, Azure OpenAI, Azure AI फाउंड्री, Mistral, NVIDIA, OpenCode Zen/Go आणि म्युझ कोडमध्ये कोणतीही सेटिंग नसलेली 64 वर्णांहून अधिक नावे आधीच आहेत. कनेक्शन मूल्य Azure OpenAI / Azure AI फाउंड्री डीफॉल्ट (कठोर गेटवेच्या मागे Azure कनेक्शन) पुनर्स्थित करते आणि सानुकूल सुसंगत नोडसाठी मर्यादा सेट करते; OpenAI, Mistral, NVIDIA, OpenCode Zen/Go आणि Muse Code त्यांची नोंदणी मर्यादा ठेवतात आणि त्याकडे दुर्लक्ष करतात.
+- `toolNameMaxLength` (पूर्णांक, 1–1024) OpenAI चॅट-फॉर्मेट सुसंगत कनेक्शनसाठी — ज्यांचे गेटवे लांब साधनांची नावे नाकारतो. मोठी नावे लहान उपनाम म्हणून पाठवली जातात आणि प्रतिसादात पुनर्संचयित केली जातात. OpenAI, Azure OpenAI, Azure AI फाउंड्री, Mistral, NVIDIA, OpenCode Zen/Go आणि म्युझ कोडमध्ये कोणतीही सेटिंग नसलेली 64 वर्णांहून अधिक नावे आधीच आहेत. कनेक्शन मूल्य Azure OpenAI / Azure AI फाउंड्री डीफॉल्ट (कठोर गेटवेच्या मागे Azure कनेक्शन) पुनर्स्थित करते आणि सानुकूल सुसंगत नोडसाठी मर्यादा सेट करते; OpenAI, Mistral, NVIDIA, OpenCode Zen/Go आणि म्युज कोड त्यांची नोंदणी मर्यादा ठेवतात आणि त्याकडे दुर्लक्ष करतात.
 - गेटवेचा quota/credits एंडपॉइंट `quotaEndpoint` —, डॅशबोर्ड कोटा स्ट्रिप आणि कोटा-अवेअर राउटिंगसाठी वाचा. OpenAI- आणि अँथ्रोपिक-सुसंगत कनेक्शनवर कार्य करते; पूर्ण आकार `open-sse/services/usage/openaiCompatible.ts` मध्ये दस्तऐवजीकरण केलेला आहे.
 
 ```json
@@ -816,7 +824,7 @@ curl http://localhost:20128/api/models/catalog
 
 ### क्लाउड सिंक
 
-- डिव्हाइसेसवर प्रदाते, कॉम्बो आणि सेटिंग्ज समक्रमित करा
+- डिव्हाइसेसवर प्रदाता, कॉम्बो आणि सेटिंग्ज समक्रमित करा
 - टाइमआउट + फेल-फास्ट सह स्वयंचलित पार्श्वभूमी सिंक
 - उत्पादनामध्ये सर्व्हर-साइड `NEXT_PUBLIC_BASE_URL`/`NEXT_PUBLIC_CLOUD_URL` ला प्राधान्य द्या
 
@@ -828,9 +836,9 @@ curl http://localhost:20128/api/models/catalog
 - OmniRoute किंवा कंटेनर रीस्टार्ट केल्यानंतर द्रुत बोगदे स्वयं-पुनर्स्थापित होत नाहीत; जेव्हा आवश्यक असेल तेव्हा त्यांना डॅशबोर्डवरून पुन्हा-सक्षम करा
 - बोगदा URLs हा क्षणिक असतो आणि प्रत्येक वेळी तुम्ही बोगदा stop/start तेव्हा बदलतो
 - मर्यादित कंटेनरमध्ये गोंगाट करणारा QUIC UDP बफर चेतावणी टाळण्यासाठी HTTP/2 वाहतुकीसाठी व्यवस्थापित जलद बोगदे डीफॉल्ट
-- तुम्हाला व्यवस्थापित वाहतूक निवड ओव्हरराइड करायची असल्यास `CLOUDFLARED_PROTOCOL=quic` किंवा `auto` सेट करा
+- तुम्ही व्यवस्थापित वाहतूक निवड ओव्हरराइड करू इच्छित असल्यास `CLOUDFLARED_PROTOCOL=quic` किंवा `auto` सेट करा
 - व्यवस्थापित डाउनलोड ऐवजी तुम्ही पूर्वस्थापित `cloudflared` बायनरी वापरण्यास प्राधान्य दिल्यास `CLOUDFLARED_BIN` सेट करा
-- Cloudflare क्विक टनल, Tailscale फनेल आणि ngrok टनल पॅनेल दाखवले किंवा लपवले जाऊ शकतात** सेटिंग्ज → स्वरूप** . पॅनेल लपवल्याने चालू असलेला बोगदा थांबत नाही.
+- Cloudflare क्विक टनेल, Tailscale फनेल आणि ngrok टनल पॅनेल दाखवले किंवा लपवले जाऊ शकतात** सेटिंग्ज → स्वरूप** . पॅनेल लपवल्याने चालू असलेला बोगदा थांबत नाही.
 
 ### LLM गेटवे इंटेलिजन्स (फेज 9)
 
@@ -884,8 +892,8 @@ curl http://localhost:20128/api/models/catalog
 - `least-used` आणि `cost-optimized`
 - सर्व उमेदवारांसाठी`auto` — स्कोअर-चालित
 - `lkgp` (अंतिम ज्ञात चांगला प्रदाता) — शेवटच्या यशस्वी प्रदात्याला पिन करतो, नंतर नियमांवर येतो
-- `context-optimized` — सर्वात मोठ्या मुक्त संदर्भ विंडोसह मॉडेल निवडते
-- फॉलो-अप वळणांसाठी`context-relay` — लाँग-संदर्भ मॉडेल चेन करते
+- `context-optimized` — प्रथम सर्वात मोठ्या ज्ञात संदर्भ विंडोसह मॉडेलचा प्रयत्न करते
+- `context-relay` — प्राधान्य क्रम आणि संभाषण दुसऱ्या खात्यावर हलवल्यावर हँडऑफ सारांश
 
 #### बाह्य चिकट सत्र शीर्षलेख
 
@@ -1152,7 +1160,7 @@ curl -X POST http://localhost:20128/v1/audio/transcriptions \
 | रणनीती                | वर्णन                                                           |
 | --------------------- | --------------------------------------------------------------- |
 | **राउंड-रॉबिन**       | मॉडेल्समधून अनुक्रमे फिरते                                      |
-| **प्राधान्य**         | नेहमी पहिल्या मॉडेलचा प्रयत्न करतो; फक्त चुकल्यावर मागे पडतो    |
+| **प्राधान्य**         | नेहमी पहिल्या मॉडेलचा प्रयत्न करतो; फक्त चुकल्यावरच मागे पडतो   |
 | **यादृच्छिक**         | प्रत्येक विनंतीसाठी कॉम्बोमधून एक यादृच्छिक मॉडेल निवडते        |
 | **भारित**             | प्रति मॉडेल नियुक्त केलेल्या वजनावर आनुपातिकपणे आधारित मार्ग    |
 | **कमीत कमी वापरलेले** | सर्वात कमी विनंत्यांसह मॉडेलचे मार्ग (कॉम्बो मेट्रिक्स वापरतात) |
@@ -1179,7 +1187,7 @@ curl -X POST http://localhost:20128/v1/audio/transcriptions \
 | **स्वाक्षरी कॅशे**     | डुप्लिकेशन कॅशे आकडेवारी (सक्रिय की, हिट दर)            |
 | **लेटन्सी टेलीमेट्री** | प्रति प्रदाताp50/p95/p99 विलंबता एकत्रीकरण              |
 
-**प्रो टीप:** आरोग्य पृष्ठ दर 10 सेकंदांनी स्वयं-रिफ्रेश होते. कोणत्या प्रदात्यांना समस्या येत आहेत हे ओळखण्यासाठी सर्किट ब्रेकर कार्ड वापरा.
+**प्रो टीप:** आरोग्य पृष्ठ दर 10 सेकंदांनी स्वयं-रिफ्रेश होते. कोणत्या पुरवठादारांना समस्या येत आहेत हे ओळखण्यासाठी सर्किट ब्रेकर कार्ड वापरा.
 
 ---
 
@@ -1334,32 +1342,34 @@ curl -X POST http://localhost:20128/api/keys -H "Authorization: Bearer $OMNIROUT
 
 ## 💻 अंतर्गत CLI
 
-OmniRoute सेटअप, निदान आणि रनटाइम नियंत्रणासाठी अंतर्गत CLI (`omniroute …`) सह उपलब्ध होते. हे **डॅशबोर्डमधील "CLI साधने" पृष्ठापेक्षा वेगळे आहे**, जे तृतीय-पक्षीय CLI (Claude Code, Cursor, Codex, Cline, …) कॉन्फिगर करते, जेणेकरून ते OmniRoute शी संवाद साधू शकतील.
+OmniRoute सेटअप, डायग्नोस्टिक्स आणि रनटाइम नियंत्रणासाठी अंतर्गत CLI (`omniroute …`) पाठवते. हे आहे** डॅशबोर्डमधील "CLI टूल्स" पृष्ठापासून वेगळे करा** , जे तृतीय-पक्ष CLIs कॉन्फिगर करते (Claude Code, Cursor, Codex, Cline, …) जेणेकरून ते OmniRoute शी बोलू शकतील.
 
 ```bash
-omniroute setup                    # परस्परसंवादी विझार्ड (पासवर्ड, प्रदाते, कॉम्बो)
-omniroute setup --non-interactive  # CI-सुसंगत
-omniroute doctor                   # आरोग्य निदान (डेटा डिरेक्टरी, DB, प्रदाते, पोर्ट)
-omniroute providers available      # समर्थित प्रदात्यांची सूची
-omniroute providers list           # कॉन्फिगर केलेल्या कनेक्शनची सूची
-omniroute providers test <id>      # प्रदाता कनेक्शनची थेट चाचणी
-omniroute combos list              # कॉम्बोंची सूची
-omniroute combos switch <name>     # डीफॉल्ट कॉम्बो सेट करा
-omniroute models                   # उपलब्ध मॉडेलची सूची (--json, --search)
-omniroute keys add | list | remove # टर्मिनलमधून API की व्यवस्थापित करा
-omniroute backup                   # कॉन्फिगरेशन + DB चा स्नॅपशॉट
-omniroute restore [<timestamp>]    # स्नॅपशॉटमधून पुनर्संचयित करा
-omniroute health                   # सविस्तर आरोग्य माहिती (ब्रेकर्स, कॅशे, मेमरी)
-omniroute quota                    # प्रदाता कोटा वापर
-omniroute mcp status               # MCP सर्व्हरची स्थिती
-omniroute a2a status               # A2A सर्व्हरची स्थिती
-omniroute tunnel list|create|stop  # Cloudflare/Tailscale/ngrok टनेल
-omniroute reset-password           # प्रशासकाचा पासवर्ड रीसेट करा
-omniroute --mcp                    # stdio वर MCP सर्व्हर सुरू करा
-omniroute --port 3000              # सानुकूल पोर्टवर सर्व्हर सुरू करा
+omniroute setup                    # Interactive wizard (password, providers, combos)
+omniroute setup --non-interactive  # CI-friendly
+omniroute doctor                   # Local diagnostics (config, DB, ports, Node runtime, native deps)
+omniroute chat "<prompt>"          # One-shot chat prompt (also --file / --stdin)
+omniroute repl                     # Interactive terminal chat (/model, /combo, /skill, /memory)
+omniroute providers available      # List supported providers
+omniroute providers list           # List configured connections
+omniroute providers test <id>      # Live test a provider connection
+omniroute combos list              # List combos
+omniroute combos switch <name>     # Set default combo
+omniroute models                   # List available models (--json, --search)
+omniroute keys add | list | remove # Manage API keys from the terminal
+omniroute backup                   # Snapshot config + DB
+omniroute restore [<timestamp>]    # Restore from a snapshot
+omniroute health                   # Detailed health (breakers, cache, memory)
+omniroute quota                    # Provider quota usage
+omniroute mcp status               # MCP server status
+omniroute a2a status               # A2A server status
+omniroute tunnel list|create|stop  # Cloudflare/Tailscale/ngrok tunnels
+omniroute reset-password           # Reset the admin password
+omniroute --mcp                    # Start MCP server over stdio
+omniroute --port 3000              # Start the server on a custom port
 ```
 
-टीप: प्रदाता कनेक्शन अस्वस्थ असल्यास सूचना मिळवण्यासाठी `omniroute doctor --json` आपल्या निरीक्षण साधनासोबत वापरा.
+टीप: तुटलेल्या लोकल इन्स्टॉलवर अलर्ट करण्यासाठी तुमच्या मॉनिटरिंग टूलसह `omniroute doctor --json` जोडणी करा. `doctor` प्रदाता कनेक्शनची चाचणी करत नाही; त्यासाठी `omniroute providers test <id>` वापरा.
 
 ---
 

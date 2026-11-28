@@ -186,7 +186,7 @@ Cikakken jerin teburori ~30+ yana cikin `src/lib/db/migrations/`.
 
 ## Hijira
 
-OmniRoute yana amfani** sigar, ƙaura masu ƙarfi** a `src/lib/db/migrations/`. Kowane ƙaura fayil SQL ɗaya ne. Tsarin suna guda biyu suna tare; sigar da aka rubuta a `_omniroute_migrations` ita ce prefix na lamba.
+OmniRoute yana amfani** sigar, ƙaura masu ƙarfi** in `src/lib/db/migrations/`. Kowane ƙaura fayil SQL ɗaya ne. Tsarin suna guda biyu suna tare; sigar da aka rubuta a `_omniroute_migrations` ita ce prefix na lamba.
 
 ### Hijira Suna
 
@@ -207,7 +207,7 @@ Dokokin tsarin tambarin lokaci (wanda `npm run check:migration-numbering` ya til
 
 **Aiwatar da oda.** Mai gudu yana tsara ta ƙimar lambobi na prefix, ba ta hanyar rubutu ba: tsoffin fayilolin `001`–`241` na farko, sannan fayilolin lokutan da aka buga a tsarin timestamp, sannan duk kundayen adireshi da aka yi rajista da `OMNIROUTE_EXTRA_MIGRATIONS_DIRS` (sifuna kamar `ee-001`). Hijira mai jiran gado shine kowane fayil wanda sigarsa baya cikin `_omniroute_migrations`, don haka ƙaura daga tsohon reshe wanda ke haɗuwa bayan sabon wanda har yanzu yana aiki akan bayanan da ake dasu.
 
-**Tambarin lokaci shine tsarin halitta, ba tsari na hadewa ba.** Idan ƙauranku ya dogara da tebur ko ginshiƙi wanda ƙaura ya ƙirƙira tare da a** sabo** timestamp (misali, daya daga wani PR wanda ya fara hadewa), sabobin bayanan bayanai zai fara gudanar da naku kuma ya kasa. Yayin da PR ɗinku yana buɗewa, sake sabunta sunan fayil tare da `npm run db:new-migration` don samun sabon tambarin lokaci, ko mai da shi mai zaman kansa. `npm run test:migrations:fresh` yana amfani da kowane ƙaura zuwa rumbun adana bayanai mara komai kuma ya kama wannan.
+**Tambarin lokaci shine tsarin halitta, ba tsari na hadewa ba.** Idan ƙauranku ya dogara da tebur ko ginshiƙi wanda ƙaura ya ƙirƙira tare da a** sabo** timestamp (misali, ɗaya daga wani PR wanda ya fara haɗawa), sabobin bayanan bayanai zai fara aiwatar da naku kuma ya gaza. Yayin da PR ɗinku yana buɗewa, sake sabunta sunan fayil tare da `npm run db:new-migration` don samun sabon tambarin lokaci, ko mai da shi mai zaman kansa. `npm run test:migrations:fresh` yana amfani da kowane ƙaura zuwa rumbun adana bayanai mara komai kuma ya kama wannan.
 
 ### Ba a taɓa Sharewa ko Sake suna ba
 
@@ -250,7 +250,7 @@ Don gudanar da kwatance iri ɗaya a cikin gida, wuce tushe a sarari, misali `npm
 
 Buƙatun ja da aka buɗe kafin sauyawa na iya har yanzu ɗaukar fayil na jeri kamar `242_add_widgets.sql`. Tsoffin lambobi sama da `241` an ƙi, don haka juya su kafin haɗawa:
 
-1. **Sake suna fayil ɗin tare da janareta, kiyaye bayanin.** Gudu `npm run db:new-migration -- <same description>` don samun sabon suna, matsar da SQL a ciki, kuma share tsohon fayil ɗin `NNN_`. Dole ne bayanin ya kasance iri ɗaya: shigarwar dacewa a ƙasa yayi daidai da shi.
+1. **Sake suna fayil ɗin tare da janareta, kiyaye bayanin.** Gudu `npm run db:new-migration -- <same description>` don samun sabon suna, matsar da SQL a ciki, kuma share tsohon fayil ɗin `NNN_`. Dole ne bayanin ya kasance iri ɗaya: shigarwar dacewa da ke ƙasa yayi daidai da shi.
 2. **Ƙara shigarwar dacewa idan bayanan bayanai na dindindin ya gudana tsohuwar lamba.** Idan kowane bayanan da aka adana (homolog, a VPS, shigarwar mai ba da gudummawa kansa) ya gudanar da ginin PR tare da fayil ɗin `NNN_`, ƙara `{ fromVersion: "<NNN>", fromName: "<description>", toVersion: "<YYYYMMDDHHMMSS>", toName: "<description>" }` zuwa `RENAMED_MIGRATION_COMPATIBILITY` a cikin `src/lib/db/migrationRunner/constants.ts`. Wannan shine** ake buƙata don `237` zuwa `241`** : waɗannan ramummuka yanzu suna riƙe da canonical `237_usage_history_calculated_cost.sql`, `238_codex_connection_fences.sql`, `239_call_logs_pending_detail_index.sql`, `240_provider_node_custom_json_config.sql` da `241_seen_models.sql`, kuma ba tare da shigarwa ba irin wannan rumbun adana bayanai ya tsallake ƙaura na canonical har abada kuma yana sake gudanar da wanda ya tuba. Hakanan yana aiki don ramin da ke zama babu komai, kamar `242`, lokacin da wurin zama tambarin lokaci. Lokacin da ake shakka, ƙara shigarwar. Inda kuka ƙara shi a cikin tsararru ba kome ba: lokacin da ramin maƙasudin shigarwa har yanzu yana riƙe da jere cewa wata shigarwa ta motsa (misali `237` yana riƙe da layin PR yayin da tsohuwar jeren `usage_history_calculated_cost` ke jira don matsawa cikin `237`), mai gudu yana barin shigarwar ta jira har sai ramin ya kasance kyauta. Rikici na gaske kawai, kamar ramin da aka riƙe ta jere babu motsin shigarwa, ko shigarwar guda biyu waɗanda ke musanya ramummuka, yana dakatar da taya tare da `Cannot reconcile ...`.
 3. **Rike SQL idem mai ƙarfi** (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `INSERT OR IGNORE`), saboda ƙauran da aka canza zai iya haɗuwa da bayanan bayanai inda tsarinsa ya riga ya kasance.
 4. **Matsar da lokuta na musamman masu maɓalli.** Idan PR ta ƙara ƙara don tsohuwar lambarsa a `isSchemaAlreadyApplied()` (`src/lib/db/migrationRunner.ts`) ko a cikin `OPTIONAL_FTS5_MIGRATION_VERSIONS` (`src/lib/db/migrationRunner/constants.ts`), canza maɓalli zuwa sabon tambarin lokaci.
@@ -259,7 +259,7 @@ Buƙatun ja da aka buɗe kafin sauyawa na iya har yanzu ɗaukar fayil na jeri ka
 
 ### Komawa zuwa Reshe Kafin Sauyawa
 
-Kada a taɓa ɗauka ko mayar da fayil ɗin `YYYYMMDDHHMMSS_` baya zuwa reshe wanda ya riga ya canza (misali tsohuwar reshen `release/v*` ). Mai gudu a wurin yana tsara sunayen fayil azaman rubutu, don haka fayil ɗin da aka rubuta lokaci zai gudana tsakanin `201_` da `202_` akan sabon ma'ajin bayanai, kuma tsohuwar ƙofar da ke wurin ba ta fahimtar prefixes mai lamba 14. A kan irin wannan reshe, rubuta canjin azaman fayil ɗin `NNN_` na gaba na reshe, idempotent, don haka babu-op lokacin da sigar zamani ta zo daga baya.
+Kada a taɓa ɗauka ko mayar da fayil ɗin `YYYYMMDDHHMMSS_` zuwa reshe wanda ya riga ya canza (misali wani tsohon reshen `release/v*` ). Mai gudu a wurin yana tsara sunayen fayil azaman rubutu, don haka fayil ɗin da aka rubuta lokaci zai gudana tsakanin `201_` da `202_` akan sabon ma'ajin bayanai, kuma tsohuwar ƙofar da ke wurin ba ta fahimtar prefixes mai lamba 14. A kan irin wannan reshe, rubuta canjin azaman fayil ɗin `NNN_` na gaba na reshe, idempotent, don haka babu-op lokacin da sigar zamani ta zo daga baya.
 
 ### Yadda Hijira ke Gudu
 
@@ -304,10 +304,10 @@ Yi amfani da `IF NOT EXISTS`, `IF EXISTS`, da `OR IGNORE` / `OR REPLACE` jumlar 
 
 ### Ƙara Sabuwar Hijira
 
-1. **Ƙirƙiri fayil ɗin tare da janareta** : `npm run db:new-migration -- <description>` (misali `npm run db:new-migration -- add combo priority`). Yana rubuta `src/lib/db/migrations/<YYYYMMDDHHMMSS>_<description>.sql` tare da lokacin UTC na yanzu da maɓallin sharhi, yana matsar gaba ɗaya daƙiƙa ɗaya idan an ɗauki wannan tambarin lokaci, kuma baya sake rubuta fayil ɗin. Kar a ɗauki lamba da hannu.
+1. **Ƙirƙiri fayil ɗin tare da janareta** : `npm run db:new-migration -- <description>` (misali `npm run db:new-migration -- add combo priority`). Yana rubuta `src/lib/db/migrations/<YYYYMMDDHHMMSS>_<description>.sql` tare da lokacin UTC na yanzu da taken sharhi, yana matsar gaba daƙiƙa ɗaya idan an ɗauki wannan tambarin lokaci, kuma baya sake rubuta fayil ɗin. Kar a ɗauki lamba da hannu.
 2. **Yi amfani da aminci DDL** : `CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `ALTER TABLE ... ADD COLUMN`
 3. **Cika bayanai a hankali** : yi amfani da `UPDATE ... WHERE ...` don sarrafa layuka da ke akwai
-4. **Duba oda da suna** : `npm run test:migrations:fresh` (duk ƙaura akan rumbun adana bayanai) da `npm run check:migration-numbering`
+4. **Duba oda da suna** : `npm run test:migrations:fresh` (duk ƙaura akan rumbun adana bayanai) da `npm run check:migration-numbering`. Husky pre-commit ƙugiya yana gudanar da `check:migration-numbering` da kansa lokacin ƙaddamar da matakan fayil a ƙarƙashin `src/lib/db/migrations/`, don haka sunan da aka zaɓa da hannu ko mara kyau (misali `242_x.sql`) ya kasa aiwatarwa a cikin gida tare da kwafin CI iri ɗaya. Ƙungiya tana bincika sunaye, kwafi da daskararrun `001`– jerin `241` kawai; kwatancen tushen PR (cire, sake suna ko ƙaura ba tare da tsari ba) har yanzu yana gudana a cikin CI
 5. **Gwaji akan kwafi** : kar a taɓa gudanar da ƙaura marasa gwaji akan samarwa
 6. **Teburin da aka ƙirƙira daga lambar yana buƙatar ƙaura kuma** : idan ma'auni kuma ya ƙirƙiri tebur a kasala (`CREATE TABLE IF NOT EXISTS`, kiyaye shi azaman hanyar warkar da kai), ƙaura dole ne ya haifar da shi da DDL iri ɗaya. In ba haka ba, shigarwa mai tsabta da ingantaccen shigarwa suna ƙare tare da tsare-tsare daban-daban, dangane da ko hanyar lambar ta gudana. `tests/unit/db/lazy-table-migration-guard.test.ts` yana duba `src/` da `open-sse/` kuma ya kasa a kan malalacin `CREATE` ba tare da hijira ba (#20557). Misali: `src/lib/db/migrations/20261118120853_compression_run_telemetry.sql`.
 

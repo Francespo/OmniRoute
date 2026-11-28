@@ -245,33 +245,41 @@
 
 ---
 
-## 🎨 Kombinacije
+## 🎨 Цомбос
 
-Kombinovane kartice možete preurediti direktno u **Dashboard → Combos** povlačenjem ručke na svakoj kartici. Redosled se čuva u SQLite bazi i vraća prilikom ponovnog učitavanja.
+Можете директно да промените редослед комбинованих картица** Дасхбоард → Цомбос** превлачењем ручке на свакој картици. Налог се чува у SQLite и враћа се при поновном учитавању.
 
-### Primer 1: Maksimizujte pretplatu → Jeftina rezerva
+### Пронађите добављача, модел или налог
+
+У Цомбо-у Креирај или измени, бирачи добављача, модела, налога и комбинованих референци корак по корак укључују поље за локалну претрагу. Претражујте према приказаном имену, идентификатору, алиасу добављача или извору модела, а затим кликните на резултат или користите тастере са стрелицама и Ентер. Више термина за претрагу морају се сви подударати. Брисањем претраге или притиском на Есцапе изабрана вредност остаје непромењена.
+
+Аутоматски избор налога остаје видљив током претраге. Његова опциона листа ограничења налога има посебан филтер: изабрани налози ван видљивих резултата остају изабрани, а број их укључује. Скривени фрагменти е-поште се не могу претраживати док је приватност е-поште укључена. Додајте корак и сачувајте комбинацију као и обично; куцање упита ништа не чува нити тестира.
+
+Иста локална претрага је доступна за моделе тестирања везе, прилагођене CLI подразумеване и алиас моделе и изборе сачуваних проксија. Постојеће радње чувања, примене и тестирања остају одвојене.
+
+### Пример 1: Повећајте претплату на → Јефтину резервну копију
 
 ```
 Dashboard → Combos → Create New
 
 Name: premium-coding
 Models:
-  1. cc/claude-opus-4-7 (Primarni model iz pretplate)
-  2. glm/glm-4.7 (Jeftina rezerva, $0.6/1M)
-  3. minimax/MiniMax-M2.7 (Najjeftinija rezervna opcija, $0.3/1M)
+  1. cc/claude-opus-4-7 (Subscription primary)
+  2. glm/glm-4.7 (Cheap backup, $0.6/1M)
+  3. minimax/MiniMax-M2.7 (Cheapest fallback, $0.3/1M)
 
 Use in CLI: premium-coding
 ```
 
-### Primer 2: Samo besplatno (bez troškova)
+### Пример 2: Само бесплатно (нулта цена)
 
 ```
 Name: free-combo
 Models:
-  1. if/kimi-k2.7-code (naveden besplatan pristup; mogu se primenjivati ograničenja provajdera)
-  2. kr/qwen3-coder-next (Kiro besplatna rezerva)
+  1. if/kimi-k2.7-code (listed free access; provider limits may apply)
+  2. kr/qwen3-coder-next (Kiro free fallback)
 
-Cost: trenutno naveden kao $0; uslovi i dostupnost se mogu promeniti
+Cost: currently listed as $0; terms and availability may change
 ```
 
 ---
@@ -431,7 +439,7 @@ omniroute autostart disable
 ### VPS Деплоимент
 
 ```bash
-git clone https://github.com/diegosouzapw/OmniRoute.git
+git clone https://github.com/cheaper-inference/OmniRoute.git
 cd OmniRoute && npm install && npm run build
 
 export JWT_SECRET="your-secure-secret-change-this"
@@ -513,8 +521,8 @@ depends="openssl"
 short_desc="Universal AI gateway with smart routing for multiple LLM providers"
 maintainer="zenobit <zenobit@disroot.org>"
 license="MIT"
-homepage="https://github.com/diegosouzapw/OmniRoute"
-distfiles="https://github.com/diegosouzapw/OmniRoute/archive/refs/tags/v${version}.tar.gz"
+homepage="https://github.com/cheaper-inference/OmniRoute"
+distfiles="https://github.com/cheaper-inference/OmniRoute/archive/refs/tags/v${version}.tar.gz"
 checksum=009400afee90a9f32599d8fe734145cfd84098140b7287990183dde45ae2245b
 system_accounts="_omniroute"
 omniroute_homedir="/var/lib/omniroute"
@@ -598,28 +606,28 @@ post_install() {
 
 ### Променљиве окружења
 
-| Променљива                              | Подразумевано             | Опис                                                                                                                                                     |
-| --------------------------------------- | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `JWT_SECRET`                            | _(аутоматски генерисано)_ | тајна потписивања JWT — се аутоматски генерише при првом покретању и остаје на `server.env`; експлицитно подесите када је директоријум података ефемеран |
-| `INITIAL_PASSWORD`                      | _(неподешено)_            | Прва лозинка за пријаву. Инсталације npm/source почињу са `CHANGEME`: замените га. Неподешено: чаробњак за укључивање                                    |
-| `DATA_DIR`                              | `~/.omniroute`            | Директоријум података (дб, употреба, евиденције)                                                                                                         |
-| `PORT`                                  | оквир подразумевани       | Сервисни порт (`20128` у примерима)                                                                                                                      |
-| `HOSTNAME`                              | оквир подразумевани       | Повежите хост (Docker је подразумевано подешен на `0.0.0.0`)                                                                                             |
-| `NODE_ENV`                              | рунтиме дефаулт           | Поставите `production` за примену                                                                                                                        |
-| `NEXT_PUBLIC_BASE_URL`                  | `http://localhost:20128`  | Јавна база URL се појавила на контролној табли и изложена серверу (замењује застарели `BASE_URL`)                                                        |
-| `NEXT_PUBLIC_CLOUD_URL`                 | `https://omniroute.dev`   | База крајње тачке за синхронизацију у облаку URL (замењује застарели `CLOUD_URL`)                                                                        |
-| `API_KEY_SECRET`                        | _(аутоматски генерисано)_ | HMAC тајна за генерисане API кључеве — се аутоматски генерише при првом покретању и остаје на `server.env`                                               |
-| `REQUIRE_API_KEY`                       | `false`                   | Примените кључ носиоца API на `/v1/*`                                                                                                                    |
-| `ALLOW_API_KEY_REVEAL`                  | `false`                   | Дозволите аутентификованим корисницима контролне табле да открију пуне сачуване вредности API кључева на захтев                                          |
-| `PROVIDER_LIMITS_SYNC_INTERVAL_MINUTES` | `70`                      | Каденца освежавања на страни сервера за кеширане податке о ограничењима добављача; UI дугмад за освежавање и даље покрећу ручну синхронизацију           |
-| `DISABLE_SQLITE_AUTO_BACKUP`            | `false`                   | Онемогући аутоматске SQLite снимке пре writes/import/restore; ручне резервне копије и даље раде                                                          |
-| `APP_LOG_TO_FILE`                       | `true`                    | Омогућава излаз евиденције апликација и ревизије на диск                                                                                                 |
-| `AUTH_COOKIE_SECURE`                    | `false`                   | Форце `Secure` аутх цоокие (иза HTTPS обрнутог проксија)                                                                                                 |
-| `CLOUDFLARED_BIN`                       | унсет                     | Користите постојећи `cloudflared` бинарни фајл уместо управљаног преузимања                                                                              |
-| `CLOUDFLARED_PROTOCOL`                  | `http2`                   | Транспорт за управљане брзе тунеле (`http2`, `quic` или `auto`)                                                                                          |
-| `OMNIROUTE_MEMORY_MB`                   | `512`                     | Node.js ограничење гомиле у MB                                                                                                                           |
-| `PROMPT_CACHE_MAX_SIZE`                 | `50`                      | Максимални број брзих уноса у кеш меморију                                                                                                               |
-| `SEMANTIC_CACHE_MAX_SIZE`               | `100`                     | Максимални унос семантичког кеша                                                                                                                         |
+| Променљива                              | Подразумевано             | Опис                                                                                                                                                        |
+| --------------------------------------- | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `JWT_SECRET`                            | _(аутоматски генерисано)_ | тајна JWT потписивања — аутоматски генерисана при првом покретању и опстајала на `server.env`; експлицитно поставите када је директоријум података ефемеран |
+| `INITIAL_PASSWORD`                      | _(неподешено)_            | Прва лозинка за пријаву. Инсталације npm/source почињу са `CHANGEME`: замените га. Неподешено: чаробњак за укључивање                                       |
+| `DATA_DIR`                              | `~/.omniroute`            | Директоријум података (дб, употреба, евиденције)                                                                                                            |
+| `PORT`                                  | оквир подразумевани       | Сервисни порт (`20128` у примерима)                                                                                                                         |
+| `HOSTNAME`                              | оквир подразумевани       | Повежите хост (Docker је подразумевано подешен на `0.0.0.0`)                                                                                                |
+| `NODE_ENV`                              | рунтиме дефаулт           | Поставите `production` за примену                                                                                                                           |
+| `NEXT_PUBLIC_BASE_URL`                  | `http://localhost:20128`  | Јавна база URL се појавила на контролној табли и изложена серверу (замењује застарели `BASE_URL`)                                                           |
+| `NEXT_PUBLIC_CLOUD_URL`                 | `https://omniroute.dev`   | База крајње тачке за синхронизацију у облаку URL (замењује застарели `CLOUD_URL`)                                                                           |
+| `API_KEY_SECRET`                        | _(аутоматски генерисано)_ | HMAC тајна за генерисане API кључеве — се аутоматски генерише при првом покретању и остаје на `server.env`                                                  |
+| `REQUIRE_API_KEY`                       | `false`                   | Примените кључ носиоца API на `/v1/*`                                                                                                                       |
+| `ALLOW_API_KEY_REVEAL`                  | `false`                   | Дозволите аутентификованим корисницима контролне табле да открију пуне сачуване вредности API кључева на захтев                                             |
+| `PROVIDER_LIMITS_SYNC_INTERVAL_MINUTES` | `70`                      | Каденца освежавања на страни сервера за кеширане податке о ограничењима добављача; UI дугмад за освежавање и даље покрећу ручну синхронизацију              |
+| `DISABLE_SQLITE_AUTO_BACKUP`            | `false`                   | Онемогући аутоматске SQLite снимке пре writes/import/restore; ручне резервне копије и даље раде                                                             |
+| `APP_LOG_TO_FILE`                       | `true`                    | Омогућава излаз евиденције апликација и ревизије на диск                                                                                                    |
+| `AUTH_COOKIE_SECURE`                    | `false`                   | Форце `Secure` аутх цоокие (иза HTTPS обрнутог проксија)                                                                                                    |
+| `CLOUDFLARED_BIN`                       | унсет                     | Користите постојећи `cloudflared` бинарни фајл уместо управљаног преузимања                                                                                 |
+| `CLOUDFLARED_PROTOCOL`                  | `http2`                   | Транспорт за управљане брзе тунеле (`http2`, `quic` или `auto`)                                                                                             |
+| `OMNIROUTE_MEMORY_MB`                   | `512`                     | Node.js ограничење гомиле у MB                                                                                                                              |
+| `PROMPT_CACHE_MAX_SIZE`                 | `50`                      | Максимални број брзих уноса у кеш меморију                                                                                                                  |
+| `SEMANTIC_CACHE_MAX_SIZE`               | `100`                     | Максимални унос семантичког кеша                                                                                                                            |
 
 За пуну референцу променљиве окружења, погледајте [README](../README.md).
 
@@ -752,7 +760,7 @@ prefix: "<prefix>" is a reserved provider prefix — choose a different prefix (
 
 ### Ланац OmniRoute Пеерс
 
-Други OmniRoute гејтвеј се може додати као а** Прилагођени ОпенАИ-компатибилан** провајдера. Користите `/v1` базу URL партнера и наменски API кључ са најмањим привилегијама које је издао тај равноправни рачунар.
+Други OmniRoute гејтвеј се може додати као а** Прилагођени ОпенАИ-компатибилан** провајдер. Користите равноправну `/v1` базу URL и наменски API кључ са најмањим привилегијама које је издао тај равноправни рачунар.
 
 За реципрочне или вишеструке ланце, омогућите заштиту петље за избор на сваком мрежном пролазу:
 
@@ -772,7 +780,7 @@ OMNIROUTE_PEER_MAX_HOPS=4
 
 `X-OmniRoute-Peer-Trace` заглавље примају само захтеви послати на експлицитно дозвољену листу равноправних URL. Мрежни пролаз одбацује поновљене инстанце ID или исцрпљени буџет скока са HTTP `508 Loop Detected`; обични узводни провајдери не добијају метаподатке од колега.
 
-Уланчавање равноправних корисника није репликација базе података или прелазак на грешку хоста. Сваки мрежни пролаз чува независно SQLite стање, кеш меморије, бројаче стопа и сесије. Користите проверени обрнути прокси или прелазак на грешку клијента за доступност active/passive или active/active и никада не монтирајте једну SQLite базу података у више покренутих OmniRoute инстанци.
+Уланчавање равноправних корисника није репликација базе података или прелазак на грешку хоста. Сваки мрежни пролаз чува независно стање SQLite, кеш меморије, бројаче стопа и сесије. Користите проверени обрнути прокси или прелазак на грешку клијента за доступност active/passive или active/active и никада не монтирајте једну SQLite базу података у више покренутих OmniRoute инстанци.
 
 ### Руте наменских добављача
 
@@ -842,7 +850,7 @@ curl http://localhost:20128/api/models/catalog
 
 Приступ преко** Контролна табла → Транслатор** . Отклоните грешке и визуализујте како OmniRoute преводи API захтеве између провајдера.
 
-| Моде             | сврха                                                                                      |
+| Моде             | Сврха                                                                                      |
 | ---------------- | ------------------------------------------------------------------------------------------ |
 | **Игралиште**    | Изаберите source/target формате, налепите захтев и одмах погледајте преведени излаз        |
 | **Цхат Тестер**  | Шаљите поруке ћаскања уживо преко проксија и прегледајте цео request/response циклус       |
@@ -882,8 +890,8 @@ curl http://localhost:20128/api/models/catalog
 - `least-used` и `cost-optimized`
 - `auto` — на основу резултата за све кандидате
 - `lkgp` (Последњи познати добар провајдер) — закачи последњег успешног провајдера, а затим се врати на правила
-- `context-optimized` — бира модел са највећим прозором слободног контекста
-- `context-relay` — повезује моделе дугог контекста за следећа скретања
+- `context-optimized` — прво испробава модел са највећим познатим прозором контекста
+- `context-relay` — приоритетни редослед плус преглед примопредаје када се разговор премести на други налог
 
 #### Екстерно лепљиво заглавље сесије
 
@@ -1075,7 +1083,7 @@ curl -X POST http://localhost:20128/api/db-backups/import \
 
 Приступ преко** Контролна табла → Трошкови** .
 
-| Таб         | сврха                                                                                                    |
+| Таб         | Сврха                                                                                                    |
 | ----------- | -------------------------------------------------------------------------------------------------------- |
 | **Буџет**   | Поставите ограничења потрошње по API кључу са daily/weekly/monthly буџетима и праћењем у реалном времену |
 | **Прицинг** | Прегледајте и уредите уносе цена модела — цене по 1К input/output токена по добављачу                    |
@@ -1330,34 +1338,36 @@ Pogledajte [API_REFERENCE.md](../reference/API_REFERENCE.md) za kompletan katalo
 
 ---
 
-## 💻 Interni CLI
+## 💻 Унутрашњи CLI
 
-OmniRoute dolazi sa internim CLI-jem (`omniroute …`) za podešavanje, dijagnostiku i kontrolu rada. Ovo je **odvojeno od stranice „CLI Tools” u dashboard-u**, koja konfiguriše CLI alate trećih strana (Claude Code, Cursor, Codex, Cline, …) da bi mogli da komuniciraju sa OmniRoute-om.
+OmniRoute испоручује интерни CLI (`omniroute …`) за подешавање, дијагностику и контролу времена рада. Ово је** одвојено од странице „CLI Тоолс“ на контролној табли** , који конфигурише CLIs треће стране (Claude Цоде, Cursor, Codex, Cline, …) тако да могу да разговарају са OmniRoute.
 
 ```bash
-omniroute setup                    # Interaktivni čarobnjak (lozinka, provajderi, kombinacije)
-omniroute setup --non-interactive  # Pogodno za CI
-omniroute doctor                   # Dijagnostika ispravnosti (data direktorijum, baza, provajderi, portovi)
-omniroute providers available      # Prikaz podržanih provajdera
-omniroute providers list           # Prikaz konfigurisanih konekcija
-omniroute providers test <id>      # Testiranje konekcije provajdera u realnom vremenu
-omniroute combos list              # Prikaz kombinacija
-omniroute combos switch <name>     # Postavljanje podrazumevane kombinacije
-omniroute models                   # Prikaz dostupnih modela (--json, --search)
-omniroute keys add | list | remove # Upravljanje API ključevima iz terminala
-omniroute backup                   # Snimak konfiguracije i baze podataka
-omniroute restore [<timestamp>]    # Vraćanje iz snimka
-omniroute health                   # Detaljno stanje sistema (breakeri, keš, memorija)
-omniroute quota                    # Iskorišćenost kvote provajdera
-omniroute mcp status                # Status MCP servera
-omniroute a2a status                # Status A2A servera
-omniroute tunnel list|create|stop  # Cloudflare/Tailscale/ngrok tuneli
-omniroute reset-password           # Resetovanje admin lozinke
-omniroute --mcp                    # Pokretanje MCP servera preko stdio
-omniroute --port 3000              # Pokretanje servera na proizvoljnom portu
+omniroute setup                    # Interactive wizard (password, providers, combos)
+omniroute setup --non-interactive  # CI-friendly
+omniroute doctor                   # Local diagnostics (config, DB, ports, Node runtime, native deps)
+omniroute chat "<prompt>"          # One-shot chat prompt (also --file / --stdin)
+omniroute repl                     # Interactive terminal chat (/model, /combo, /skill, /memory)
+omniroute providers available      # List supported providers
+omniroute providers list           # List configured connections
+omniroute providers test <id>      # Live test a provider connection
+omniroute combos list              # List combos
+omniroute combos switch <name>     # Set default combo
+omniroute models                   # List available models (--json, --search)
+omniroute keys add | list | remove # Manage API keys from the terminal
+omniroute backup                   # Snapshot config + DB
+omniroute restore [<timestamp>]    # Restore from a snapshot
+omniroute health                   # Detailed health (breakers, cache, memory)
+omniroute quota                    # Provider quota usage
+omniroute mcp status               # MCP server status
+omniroute a2a status               # A2A server status
+omniroute tunnel list|create|stop  # Cloudflare/Tailscale/ngrok tunnels
+omniroute reset-password           # Reset the admin password
+omniroute --mcp                    # Start MCP server over stdio
+omniroute --port 3000              # Start the server on a custom port
 ```
 
-Savet: kombinujte `omniroute doctor --json` sa alatom za monitoring da biste dobijali upozorenja o neispravnim konekcijama provajdera.
+Савет: упарите `omniroute doctor --json` са својим алатом за праћење да бисте упозорили на покварену локалну инсталацију. `doctor` не тестира везе провајдера; користите `omniroute providers test <id>` за то.
 
 ---
 

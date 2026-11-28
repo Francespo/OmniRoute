@@ -18,6 +18,8 @@ Noklusējuma starpnodrošinātāju politika pieļauj ne vairāk kā trīs pakalp
   - Tikai neveiksmīga atbilde virzās tālāk: nekas neizdodas pēc pirmā straumētā baita.
   - Ārkārtas atkāpšanās modeļa mijmaiņa tiek izmantota tikai pēc tam, kad katrs pieprasītā modeļa nodrošinātājs ir izgāzies.
   - Savienojumam piespraustais pieprasījums (`x-omniroute-connection`) paliek tajā.
-  - Prefikss ID (`provider/model`) nekad netiek novirzīts citam pakalpojumu sniedzējam.
+  - Prefikss ID (`provider/model`) nekad netiek novirzīts uz citu pakalpojumu sniedzēju.
 
 Ķēdes stāvokļi ir `closed`, `open` un `half_open`. Atdzesēšana ieplāno ierobežotu zondi; veiksmīga zonde aizver ķēdi, un neveiksmīga zonde to atkal atver.
+
+Pakalpojumu sniedzēja kļūmjpārlēce darbojas vārtejā. Skatiet sadaļu [Kad OmniRoute pati par sevi nav sasniedzama](architecture/RESILIENCE_GUIDE.md#when-omniroute-itself-is-unreachable) klienta uzvedībai vārtejas pārtraukuma laikā.
