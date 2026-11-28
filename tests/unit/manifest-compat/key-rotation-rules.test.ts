@@ -17,6 +17,9 @@ fs.writeFileSync(CONFIG_FILE, "{}", "utf8");
 const { clearManifestCompatConfigCache } = await import(
   "../../../src/lib/manifestCompat/config.ts"
 );
+const { runWithResilienceActionsContext, readResilienceActions } = await import(
+  "../../../src/lib/usage/resilienceActionsContext.ts"
+);
 const {
   resolveKeyOrder,
   createRotationState,
@@ -363,4 +366,54 @@ test("hook: when all ordered keys are ineligible, the upstream sticky path is us
     key: "P",
   });
   removeConnectionHealth(id);
+});
+
+// ---------------------------------------------------------------------------
+// Recovery attribution via the existing per-attempt resilience ledger
+// ---------------------------------------------------------------------------
+
+test("ordered-rule selection notes one rotation in the attempt ledger", () => {
+  writeConfig({ keyRotationRules: { default: ["primary", "extra_0"] } });
+  const id = "manifest-attribution-selected";
+  const context = { provider: "openai", model: "gpt-4o" };
+
+  const snapshot = runWithResilienceActionsContext(() => {
+    assert.deepEqual(resolveKeyForRequest(id, "P", ["E0"], "primary", context), {
+      keyId: "primary",
+      key: "P",
+    });
+    return readResilienceActions();
+  });
+  assert.deepEqual(snapshot?.rotations, 1);
+  removeConnectionHealth(id);
+});
+
+test("no-config and no-match paths leave the attempt ledger snapshot null", () => {
+  const context = { provider: "openai", model: "gpt-4o" };
+
+  // No matching rule at all (file exists but rules target something else).
+  writeConfig({ keyRotationRules: { providers: { anthropic: ["extra_0"] } } });
+  const noMatch = runWithResilienceActionsContext(() => {
+    assert.deepEqual(resolveKeyForRequest("manifest-attribution-no-match", "P", ["E0"], "primary", {
+      provider: "x",
+      model: "y",
+    }), { keyId: "primary", key: "P" });
+    return readResilienceActions();
+  });
+  assert.equal(noMatch, null);
+
+  // Empty config — even with provider/model context supplied.
+  writeConfig({});
+  const noConfig = runWithResilienceActionsContext(() => {
+    assert.deepEqual(resolveKeyForRequest("manifest-attribution-no-config", "P", ["E0"], "primary", context), {
+      keyId: "primary",
+      key: "P",
+    });
+    return readResilienceActions();
+  });
+  assert.equal(noConfig, null);
+
+  for (const key of ["manifest-attribution-no-match", "manifest-attribution-no-config"]) {
+    removeConnectionHealth(key);
+  }
 });

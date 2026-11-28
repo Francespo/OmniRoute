@@ -16,6 +16,7 @@
  */
 
 import { loadManifestCompatConfig } from "@/lib/manifestCompat/config";
+import { noteResilienceAction } from "@/lib/usage/resilienceActionsContext";
 import {
   createRotationState,
   keyRotationStateKey,
@@ -557,7 +558,14 @@ export function resolveKeyForRequest(
         // null and we fall through to the upstream path below.
         isKeyEligible: (keyId) => isManifestKeyIdEligible(connectionId, keyId),
       });
-      if (selected) return selected;
+      if (selected) {
+        // Best-effort attribution for the existing per-attempt resilience
+        // ledger (call_logs.resilience_actions). Only an actual ordered-rule
+        // selection counts as a rotation — the upstream sticky / round-robin
+        // falls through below must not be attributed here.
+        noteResilienceAction({ rotations: 1 });
+        return selected;
+      }
     }
   }
 
