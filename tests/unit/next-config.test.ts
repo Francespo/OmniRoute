@@ -389,9 +389,9 @@ test("Manifest async task aliases rewrite ahead of the generic /v1 catch-all", a
     { source: "/v1/videos/:id", destination: "/api/v1/fal/jobs/:id" },
     {
       source: "/v1/audio/transcriptions/:id",
-      destination: "/api/v1/audio/transcriptions?id=:id",
+      destination: "/api/v1/audio/transcriptions/:id",
     },
-    { source: "/v1/audio/translations/:id", destination: "/api/v1/audio/translations?id=:id" },
+    { source: "/v1/audio/translations/:id", destination: "/api/v1/audio/translations/:id" },
   ];
   const genericIndex = rewrites.findIndex((rule) => rule.source === "/v1/:path*");
   assert.ok(genericIndex > 0, "generic /v1 rewrite must exist");
