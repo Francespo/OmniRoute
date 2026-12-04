@@ -368,7 +368,7 @@ const nextConfig = {
     "fumadocs-core",
     "@omniroute/ui-kit",
   ],
-  allowedDevOrigins: ["localhost", "127.0.0.1", "192.168.0.250"],
+  allowedDevOrigins: ["localhost", "127.0.0.1", "192.168.0.250", "personal.gazella-ule.ts.net"],
   typescript: {
     // TODO: Re-enable after fixing all sub-component useTranslations scope issues
     ignoreBuildErrors: true,
